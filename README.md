@@ -197,6 +197,6 @@ Requirements: Java 11+ and Node.js. [firebase-tools](https://firebase.google.com
 tool/test.sh                              # whole suite
 tool/test.sh test/firestore_stream_test.dart   # one file
 ```
-This wraps `firebase emulators:exec --only auth,firestore --project demo-firedart "dart test"`; the ports are set in `firebase.json` (Auth 9099, Firestore 8080). Test files share one emulator instance and run one at a time (`dart_test.yaml`).
+This wraps `firebase emulators:exec --only auth,firestore --project demo-firedart "dart test"`; the ports default to Auth 9099 and Firestore 8080 (as in `firebase.json`). If a port is already in use, override it, e.g. `FIRESTORE_PORT=8085 tool/test.sh` or `AUTH_PORT=9100 tool/test.sh`. Test files share one emulator instance and run one at a time (`dart_test.yaml`).
 
 `test/live/` holds tests that need a real Firebase project. They are skipped unless `GOOGLE_APPLICATION_CREDENTIALS` and `FIREBASE_PROJECT_ID` are set.
