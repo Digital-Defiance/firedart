@@ -23,7 +23,7 @@ class FieldValue {
   ///
   /// If the field is missing or not an array, it is replaced by an array
   /// containing [elements]. Elements are compared by value.
-  factory FieldValue.arrayUnion(List<dynamic> elements) {
+  factory FieldValue.arrayUnion(List<Object?> elements) {
     final values = _encodeElements(elements);
     return FieldValue._(
       (path) => DocumentTransform_FieldTransform(
@@ -37,7 +37,7 @@ class FieldValue {
   ///
   /// If the field is missing or not an array, it is replaced by an empty
   /// array.
-  factory FieldValue.arrayRemove(List<dynamic> elements) {
+  factory FieldValue.arrayRemove(List<Object?> elements) {
     final values = _encodeElements(elements);
     return FieldValue._(
       (path) => DocumentTransform_FieldTransform(
@@ -72,7 +72,7 @@ class FieldValue {
     ),
   );
 
-  static ArrayValue _encodeElements(List<dynamic> elements) =>
+  static ArrayValue _encodeElements(List<Object?> elements) =>
       ArrayValue()..values.addAll(elements.map(TypeUtil.encode));
 
   /// Builds the field transform for the field at [fieldPath]. Used by the
