@@ -56,6 +56,11 @@ batch.delete(firestore.document("users/carol"));
 await batch.commit();
 ```
 
+`set` replaces the whole document. Pass `SetOptions(merge: true)` to merge the data into the existing document instead (other fields are kept, nested maps are merged field by field, and the document is created if it is missing). This also works in batches and transactions:
+```dart
+await firestore.document("users/alice").set({"score": 10}, SetOptions(merge: true));
+batch.set(firestore.document("users/bob"), {"score": 5}, SetOptions(merge: true));
+```
 Reads and writes that depend on each other can run in a transaction. The handler may run more than once if the server aborts the transaction, so do all reads with `txn.get` first and keep side effects inside the transaction:
 ```dart
 await firestore.runTransaction((txn) async {

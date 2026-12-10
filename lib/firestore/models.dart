@@ -54,9 +54,13 @@ abstract class Reference {
   }
 
   /// Splits [map] into the document fields and the [FieldValue] transforms.
-  static _EncodedWrite _encodeWrite(Map<String, dynamic> map) {
+  ///
+  /// With [deep], nested maps are always split into their leaf fields, so the
+  /// mask paths address single fields (used by `set` with merge).
+  static _EncodedWrite _encodeWrite(Map<String, dynamic> map,
+      {bool deep = false}) {
     final encoded = _EncodedWrite();
-    _encodeInto(encoded, map, '', encoded.document.fields);
+    _encodeInto(encoded, map, '', '', encoded.document.fields, deep);
     return encoded;
   }
 
@@ -67,24 +71,38 @@ abstract class Reference {
     _EncodedWrite encoded,
     Map map,
     String prefix,
+    String maskPrefix,
     Map<String, fs.Value> fields,
+    bool deep,
   ) {
     map.forEach((key, value) {
       final path = prefix.isEmpty ? key : '$prefix.$key';
+      final quoted = _quoteFieldPathSegment(key);
+      final maskPath = maskPrefix.isEmpty ? quoted : '$maskPrefix.$quoted';
       if (value is FieldValue) {
         encoded.transforms.add(value.toTransform(path));
-      } else if (value is Map && _hasFieldValue(value)) {
+      } else if (value is Map &&
+          (_hasFieldValue(value) || (deep && value.isNotEmpty))) {
         final nested = fs.MapValue();
-        _encodeInto(encoded, value, path, nested.fields);
+        _encodeInto(encoded, value, path, maskPath, nested.fields, deep);
         if (nested.fields.isNotEmpty) {
           fields[key] = fs.Value()..mapValue = nested;
         }
       } else {
         fields[key] = TypeUtil.encode(value);
-        encoded.maskPaths.add(path);
+        encoded.maskPaths.add(maskPath);
       }
     });
   }
+
+  static final _simpleFieldName = RegExp(r'^[a-zA-Z_][a-zA-Z_0-9]*$');
+
+  /// Backtick-quotes a map key that is not a simple field name, so it is read
+  /// as one literal path segment in an update mask.
+  static String _quoteFieldPathSegment(String key) =>
+      _simpleFieldName.hasMatch(key)
+          ? key
+          : '`${key.replaceAll(r'\', r'\\').replaceAll('`', r'\`')}`';
 
   static String _trimSlashes(String path) {
     path = path.startsWith('/') ? path.substring(1) : path;
@@ -98,6 +116,7 @@ class _EncodedWrite {
   final List<DocumentTransform_FieldTransform> transforms = [];
 
   /// Paths of the plain (non-transform) values, used as the update mask.
+  /// Segments that are not simple field names are backtick-quoted.
   final List<String> maskPaths = [];
 
   Write toWrite(String name, {bool mask = false}) {
@@ -213,14 +232,19 @@ class DocumentReference extends Reference {
   /// Create or update a document.
   /// In the case of an update, any fields not referenced in the payload will be deleted.
   ///
+  /// With `SetOptions(merge: true)` the fields in [map] are merged into the
+  /// existing document instead: other fields are kept, nested maps are merged
+  /// field by field, and the document is created if it does not exist.
+  ///
   /// Values in [map] can be [FieldValue]s, which the server applies to the
   /// new document. The write is then sent as a commit instead of an update.
-  Future<void> set(Map<String, dynamic> map) async {
-    final encoded = Reference._encodeWrite(map);
-    if (encoded.transforms.isEmpty) {
+  Future<void> set(Map<String, dynamic> map, [SetOptions? options]) async {
+    final merge = options?.merge ?? false;
+    final encoded = Reference._encodeWrite(map, deep: merge);
+    if (!merge && encoded.transforms.isEmpty) {
       return _gateway.updateDocument(fullPath, encoded.document, false);
     }
-    await _gateway.commit([encoded.toWrite(fullPath)]);
+    await _gateway.commit([encoded.toWrite(fullPath, mask: merge)]);
   }
 
   /// Create or update a document.
@@ -258,8 +282,21 @@ abstract class _WriteBuffer<T extends _WriteBuffer<T>> {
   _WriteBuffer(this._gateway, this._writes);
 
   /// Creates or replaces [document]. Fields not in [map] are deleted.
-  T set(DocumentReference document, Map<String, dynamic> map) =>
-      _add(document, (name) => Reference._encodeWrite(map).toWrite(name));
+  ///
+  /// With `SetOptions(merge: true)` the fields in [map] are merged into the
+  /// existing document instead, like [DocumentReference.set].
+  T set(
+    DocumentReference document,
+    Map<String, dynamic> map, [
+    SetOptions? options,
+  ]) {
+    final merge = options?.merge ?? false;
+    return _add(
+      document,
+      (name) =>
+          Reference._encodeWrite(map, deep: merge).toWrite(name, mask: merge),
+    );
+  }
 
   /// Creates [document]. The commit fails with a [GrpcError] with code
   /// [StatusCode.alreadyExists] if the document exists.
@@ -391,6 +428,16 @@ class Document {
 
   @override
   String toString() => '$path $map';
+}
+
+/// Options for `set`.
+class SetOptions {
+  /// Whether to merge the data into the existing document instead of
+  /// replacing it. The document is created if it does not exist, which sets
+  /// this apart from `update` in the official SDKs.
+  final bool merge;
+
+  const SetOptions({this.merge = false});
 }
 
 class GeoPoint {
