@@ -74,6 +74,13 @@ var batch = firestore.batch();
 batch.update(post, {"stats": {"labels": FieldValue.arrayUnion(["new"])}});
 await batch.commit();
 ```
+`FieldValue.increment` changes a number on the server, so concurrent counters do not lose updates, and `FieldValue.serverTimestamp` stores the server time:
+```dart
+await firestore.document("stats/counter").update({
+  "n": FieldValue.increment(1),
+  "updatedAt": FieldValue.serverTimestamp(),
+});
+```
 Further usage examples can be found in the [integration tests](test/firebase_auth_test.dart).
 
 ### Auth emulator

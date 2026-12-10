@@ -47,6 +47,31 @@ class FieldValue {
     );
   }
 
+  /// Adds [operand] to the number in this field. A negative [operand]
+  /// subtracts.
+  ///
+  /// If the field is missing or not a number, it is set to [operand]. The
+  /// result is an integer if both values are integers, otherwise a double.
+  /// Concurrent increments are all applied, none is lost.
+  factory FieldValue.increment(num operand) {
+    final value = TypeUtil.encode(operand);
+    return FieldValue._(
+      (path) =>
+          DocumentTransform_FieldTransform(fieldPath: path, increment: value),
+    );
+  }
+
+  /// Sets this field to the time at which the server processes the write.
+  ///
+  /// The field reads back as a [DateTime].
+  factory FieldValue.serverTimestamp() => FieldValue._(
+    (path) => DocumentTransform_FieldTransform(
+      fieldPath: path,
+      setToServerValue:
+          DocumentTransform_FieldTransform_ServerValue.REQUEST_TIME,
+    ),
+  );
+
   static ArrayValue _encodeElements(List<dynamic> elements) =>
       ArrayValue()..values.addAll(elements.map(TypeUtil.encode));
 
