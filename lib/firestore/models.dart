@@ -507,6 +507,14 @@ class QueryReference extends Reference {
         .add(StructuredQuery_CollectionSelector()..collectionId = id);
   }
 
+  /// A query over every collection with the id [collectionId] in the database.
+  QueryReference.collectionGroup(FirestoreGateway gateway, String collectionId)
+      : super(gateway, collectionId) {
+    _structuredQuery.from.add(StructuredQuery_CollectionSelector()
+      ..collectionId = collectionId
+      ..allDescendants = true);
+  }
+
   /// Returns a query that additionally filters documents by [fieldPath].
   ///
   /// [isNotEqualTo] matches documents whose field exists and differs from the

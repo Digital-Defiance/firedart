@@ -1,4 +1,6 @@
 ## 0.10.0
+- Add `Firestore.collectionGroup` to query all collections with a given id, with `where`, `orderBy`, `limit`, `get` and `stream` (#92, #48)
+- Fix the local order of query stream results with equal sort values across different parents: ties are now broken by document path segment by segment, like Firestore
 - Fix `Document.path`, `id` and `reference` for databases whose id contains `documents`
 - Send the `google-cloud-resource-prefix` header with every Firestore request, as the official SDKs do, so named databases (`databaseId`) can be used (#147). Documented `databaseId` on `Firestore.initialize` and `Firestore`
 - Fix `update` and queries failing with `Invalid property path` for field names with a leading digit, hyphens, spaces, dots or other special characters (#70). Write map keys are literal field names; in `where` and `orderBy` dots separate nested fields and backticks quote a name containing a dot
