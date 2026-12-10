@@ -1,4 +1,5 @@
 ## 0.10.0
+- Add `FirebaseAuth.authStateChanges`, a broadcast stream that emits the current sign-in state to each new listener before reporting changes, like the official SDKs' auth state listenables. `signInState` is unchanged (#132)
 - Fix `User.emailVerified` being null on the `User` returned by `signUp` and `signIn`; it is now read from the id token (#75)
 - Add `Firestore.collectionGroup` to query all collections with a given id, with `where`, `orderBy`, `limit`, `get` and `stream` (#92, #48)
 - Fix the local order of query stream results with equal sort values across different parents: ties are now broken by document path segment by segment, like Firestore
