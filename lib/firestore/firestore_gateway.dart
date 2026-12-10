@@ -228,26 +228,51 @@ class FirestoreGateway {
   Stream<List<Document>> _mapCollectionStream(
     _ListenStreamWrapper listenRequestStream,
   ) {
+    // After a RESET the server resends the whole result set; the snapshot is
+    // only emitted once it is complete, so listeners never see a partial list.
+    var resetting = false;
     return listenRequestStream.stream
         .where(
           (response) =>
               response.hasDocumentChange() ||
               response.hasDocumentRemove() ||
-              response.hasDocumentDelete(),
+              response.hasDocumentDelete() ||
+              (response.hasTargetChange() &&
+                  (response.targetChange.targetChangeType ==
+                          TargetChange_TargetChangeType.RESET ||
+                      resetting)),
         )
-        .map((response) {
-          if (response.hasDocumentChange()) {
-            listenRequestStream.documentMap[response
-                .documentChange
-                .document
-                .name] = Document(this, response.documentChange.document);
-          } else {
-            listenRequestStream.documentMap.remove(
-              response.documentDelete.document,
-            );
+        .map<List<Document>?>((response) {
+          final documentMap = listenRequestStream.documentMap;
+          if (response.hasTargetChange()) {
+            final type = response.targetChange.targetChangeType;
+            if (type == TargetChange_TargetChangeType.RESET) {
+              // The emulator signals a deleted document by resetting the target
+              // and resending the remaining documents.
+              documentMap.clear();
+              resetting = true;
+              return null;
+            }
+            if (type == TargetChange_TargetChangeType.CURRENT) {
+              resetting = false;
+              return documentMap.values.toList();
+            }
+            return null;
           }
-          return listenRequestStream.documentMap.values.toList();
-        });
+          if (response.hasDocumentChange()) {
+            documentMap[response.documentChange.document.name] = Document(
+              this,
+              response.documentChange.document,
+            );
+          } else if (response.hasDocumentDelete()) {
+            documentMap.remove(response.documentDelete.document);
+          } else if (response.hasDocumentRemove()) {
+            documentMap.remove(response.documentRemove.document);
+          }
+          return resetting ? null : documentMap.values.toList();
+        })
+        .where((documents) => documents != null)
+        .cast<List<Document>>();
   }
 
   Stream<Document?> _mapDocumentStream(
