@@ -70,6 +70,12 @@ class Firestore {
 
   /// Creates a [Firestore] instance for [projectId].
   ///
+  /// Most apps should call [Firestore.initialize] once and use
+  /// [Firestore.instance]. This constructor is public for the cases the
+  /// singleton cannot cover: several databases (one instance per
+  /// [databaseId]), custom [authenticator]s, and tests or emulators with
+  /// their own settings.
+  ///
   /// [databaseId] selects a named database of the project and defaults to
   /// `(default)`. The database must already exist (create it in the Firebase
   /// console or with `gcloud firestore databases create`). Everything created

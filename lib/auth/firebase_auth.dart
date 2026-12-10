@@ -48,6 +48,12 @@ class FirebaseAuth {
   late AuthGateway _authGateway;
   late UserGateway _userGateway;
 
+  /// Creates a [FirebaseAuth] instance.
+  ///
+  /// Most apps should call [FirebaseAuth.initialize] once and use
+  /// [FirebaseAuth.instance]. This constructor is public for the cases the
+  /// singleton cannot cover: several independent sign-ins (each with its own
+  /// [TokenStore]), and tests or emulators with their own settings.
   FirebaseAuth(
     this.apiKey,
     TokenStore tokenStore, {
