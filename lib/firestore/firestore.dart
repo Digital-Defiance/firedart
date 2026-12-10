@@ -8,6 +8,13 @@ import 'models.dart';
 
 export 'package:firedart/emulator.dart';
 
+/// A Firestore database accessed over gRPC.
+///
+/// Call [Firestore.initialize] once and use [Firestore.instance], or create
+/// separate instances with the constructor (for example one per database).
+/// [Firestore.initialize] authenticates requests with the signed-in
+/// [FirebaseAuth] user if [FirebaseAuth] was initialized first, otherwise they
+/// are sent without credentials.
 class Firestore {
   /* Singleton interface */
   static Firestore? _instance;
@@ -54,8 +61,11 @@ class Firestore {
     return _instance!;
   }
 
+  /// Whether [initialize] has been called.
   static bool get initialized => _instance != null;
 
+  /// The singleton created by [initialize]. Throws an [Exception] if
+  /// [initialize] has not been called.
   static Firestore get instance {
     if (!initialized) {
       throw Exception(
@@ -94,11 +104,20 @@ class Firestore {
        ),
        assert(projectId.isNotEmpty);
 
+  /// Returns a [DocumentReference] or a [CollectionReference] for [path],
+  /// depending on whether it has an even or odd number of segments.
   Reference reference(String path) => Reference.create(_gateway, path);
 
+  /// Returns a reference to the collection at [path].
+  ///
+  /// Throws an [Exception] if [path] does not point to a collection.
   CollectionReference collection(String path) =>
       CollectionReference(_gateway, path);
 
+  /// Returns a reference to the document at [path]. This does not read
+  /// anything.
+  ///
+  /// Throws an [Exception] if [path] does not point to a document.
   DocumentReference document(String path) => DocumentReference(_gateway, path);
 
   /// Returns a query over all collections with the id [collectionId], at any
@@ -151,6 +170,7 @@ class Firestore {
     return _gateway.runTransaction(handler, maxAttempts);
   }
 
+  /// Closes the connection and all running streams.
   void close() {
     _gateway.close();
   }

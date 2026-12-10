@@ -9,7 +9,10 @@ import 'exceptions.dart';
 
 const _tokenExpirationThreshold = Duration(seconds: 30);
 
+/// Internal: keeps the tokens of the signed-in user in a [TokenStore], refreshes
+/// the id token and reports the sign-in state.
 class TokenProvider {
+  /// The client used to refresh the id token.
   final KeyClient client;
   final TokenStore _tokenStore;
 
@@ -19,6 +22,7 @@ class TokenProvider {
 
   final String _refreshUrl;
 
+  /// Creates a provider that stores tokens in the given [TokenStore].
   TokenProvider(this.client, this._tokenStore, {Emulator? emulator})
     : _signInStateStreamController = StreamController<bool>(),
       _refreshUrl =
@@ -26,10 +30,13 @@ class TokenProvider {
               ? 'https://securetoken.googleapis.com/v1/token'
               : 'http://${emulator.host}:${emulator.port}/securetoken.googleapis.com/v1/token';
 
+  /// The id of the signed-in user, or null.
   String? get userId => _tokenStore.userId;
 
+  /// The refresh token, or null.
   String? get refreshToken => _tokenStore.refreshToken;
 
+  /// Whether a user is signed in.
   bool get isSignedIn => _tokenStore.hasToken;
 
   /// Emits every sign-in state change. Single-subscription.
@@ -43,6 +50,8 @@ class TokenProvider {
     listener.onCancel = subscription.cancel;
   }, isBroadcast: true);
 
+  /// The id token, refreshed first if it expires within 30 seconds. Throws a
+  /// [SignedOutException] if signed out.
   Future<String> get idToken async {
     if (!isSignedIn) throw SignedOutException();
 
@@ -54,6 +63,7 @@ class TokenProvider {
     return _tokenStore.idToken!;
   }
 
+  /// Stores the tokens of a sign-in response and reports the new state.
   void setToken(Map<String, dynamic> map) {
     _tokenStore.setToken(
       map['localId'] ?? _userIdFromIdToken(map['idToken']),
@@ -64,6 +74,7 @@ class TokenProvider {
     _notifyState();
   }
 
+  /// Clears the tokens and reports the new state.
   void signOut() {
     _tokenStore.clear();
     _notifyState();

@@ -3,11 +3,14 @@ import 'dart:convert';
 import 'package:firedart/auth/token_provider.dart';
 import 'package:http/http.dart' as http;
 
+/// An HTTP client that prints every request and response, for debugging.
 class VerboseClient extends http.BaseClient {
   final http.Client _client;
 
+  /// Creates a client that logs the traffic of a default [http.Client].
   VerboseClient() : _client = http.Client();
 
+  /// Sends [request] and prints it and its response.
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     print('--> ${request.method} ${request.url}');
@@ -36,10 +39,14 @@ class VerboseClient extends http.BaseClient {
   }
 }
 
+/// An HTTP client that adds the project's API key to each request.
 class KeyClient extends http.BaseClient {
+  /// The client that sends the requests.
   final http.Client client;
+  /// The API key added as the `key` query parameter.
   final String apiKey;
 
+  /// Creates a client that sends requests with [client] and adds [apiKey].
   KeyClient(this.client, this.apiKey);
 
   @override
@@ -57,10 +64,15 @@ class KeyClient extends http.BaseClient {
   }
 }
 
+/// An HTTP client that adds the id token of the signed-in user to each JSON
+/// request body.
 class UserClient extends http.BaseClient {
+  /// The client that adds the API key.
   final KeyClient client;
+  /// The source of the id token.
   final TokenProvider tokenProvider;
 
+  /// Creates a client that signs requests with the token of [tokenProvider].
   UserClient(this.client, this.tokenProvider);
 
   @override

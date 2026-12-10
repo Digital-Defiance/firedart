@@ -1,4 +1,5 @@
 ## 0.10.0
+- Add dartdoc comments to the public API (#120)
 - **Breaking:** the generated Firestore types and the internal `FirestoreGateway` no longer appear in the public API of `Document`, `Reference`, `CollectionReference`, `DocumentReference`, `QueryReference`, `WriteBatch` and `Transaction`. Their constructors (which took a `FirestoreGateway` or a generated `Document`) are annotated `@internal`; use `Firestore.document`, `collection`, `collectionGroup`, `batch` and `runTransaction` instead. The `CollectionReference.gateway` field is removed. `RequestAuthenticator` is exported from `package:firedart/firedart.dart` (#141)
 - Add `FirebaseAuth.authStateChanges`, a broadcast stream that emits the current sign-in state to each new listener before reporting changes, like the official SDKs' auth state listenables. `signInState` is unchanged (#132)
 - Fix `User.emailVerified` being null on the `User` returned by `signUp` and `signIn`; it is now read from the id token (#75)

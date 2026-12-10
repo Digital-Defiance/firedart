@@ -14,20 +14,28 @@ import 'field_value.dart';
 import 'firestore_gateway.dart';
 import 'type_util.dart';
 
+/// A path in the database: either a [CollectionReference], a
+/// [DocumentReference] or a [QueryReference]. Obtain one with [Firestore].
 abstract class Reference {
   final FirestoreGateway _gateway;
+  /// The path relative to the database root, without leading or trailing slashes.
   final String path;
 
+  /// The last segment of [path].
   String get id => path.substring(path.lastIndexOf('/') + 1);
 
+  /// The path including the database name
+  /// (`projects/<project>/databases/<database>/documents/<path>`).
   String get fullPath => '${_gateway.database}/$path';
 
+  /// For internal use; get references from [Firestore].
   @internal
   Reference(this._gateway, String path)
       : path = _trimSlashes(path.startsWith(_gateway.database)
             ? path.substring(_gateway.database.length + 1)
             : path);
 
+  /// For internal use; get references from [Firestore].
   @internal
   factory Reference.create(FirestoreGateway gateway, String path) {
     return _trimSlashes(path).split('/').length % 2 == 0
@@ -122,6 +130,7 @@ class _EncodedWrite {
   }
 }
 
+/// A reference to a collection. Obtain one with `Firestore.collection`.
 class CollectionReference extends Reference {
   /// Constructs a [CollectionReference] using [FirestoreGateway] and path.
   ///
@@ -182,13 +191,20 @@ class CollectionReference extends Reference {
   /// to the specified number of documents.
   QueryReference limit(int count) => QueryReference(_gateway, path).limit(count);
 
+  /// Returns a reference to the document [id] in this collection. This does
+  /// not read anything.
   DocumentReference document(String id) =>
       DocumentReference(_gateway, '$path/$id');
 
+  /// Reads one page of at most [pageSize] documents, starting at
+  /// [nextPageToken] (empty for the first page). Use [Page.nextPageToken] to read
+  /// the next page.
   Future<Page<Document>> get(
           {int pageSize = 1024, String nextPageToken = ''}) =>
       _gateway.getCollection(fullPath, pageSize, nextPageToken);
 
+  /// Listens to the documents of the collection. Every event is the full
+  /// current list of documents.
   Stream<List<Document>> get stream => _gateway.streamCollection(fullPath);
 
   /// Create a document with a random id.
@@ -196,7 +212,11 @@ class CollectionReference extends Reference {
       _gateway.createDocument(fullPath, null, _encodeMap(map));
 }
 
+/// A reference to a document. Obtain one with `Firestore.document` or
+/// `CollectionReference.document`. Creating a reference does not read or write
+/// anything.
 class DocumentReference extends Reference {
+  /// For internal use; use `Firestore.document`.
   @internal
   DocumentReference(FirestoreGateway gateway, String path)
       : super(gateway, path) {
@@ -205,15 +225,21 @@ class DocumentReference extends Reference {
     }
   }
 
+  /// Returns a reference to the sub-collection [id] of this document.
   CollectionReference collection(String id) {
     return CollectionReference(_gateway, '$path/$id');
   }
 
+  /// Reads the document. Throws a [GrpcError] with code [StatusCode.notFound]
+  /// if it does not exist.
   Future<Document> get() => _gateway.getDocument(fullPath);
 
+  /// Deprecated alias of [stream].
   @Deprecated('Use the stream getter instead')
   Stream<Document?> subscribe() => stream;
 
+  /// Listens to the document. Emits the document when it changes and `null`
+  /// when it is deleted.
   Stream<Document?> get stream => _gateway.streamDocument(fullPath);
 
   /// Check if a document exists.
@@ -346,6 +372,7 @@ abstract class _WriteBuffer<T extends _WriteBuffer<T>> {
 class WriteBatch extends _WriteBuffer<WriteBatch> {
   bool _committed = false;
 
+  /// For internal use; use `Firestore.batch`.
   @internal
   WriteBatch(FirestoreGateway gateway) : super(gateway, []);
 
@@ -408,15 +435,20 @@ class Transaction extends _WriteBuffer<Transaction> {
   }
 }
 
+/// A snapshot of a document. Read fields with [map] or the `[]` operator.
 class Document {
   final FirestoreGateway _gateway;
   final fs.Document _rawDocument;
 
+  /// For internal use; documents are returned by the references.
   @internal
   Document(this._gateway, this._rawDocument);
 
+  /// The last segment of [path].
   String get id => path.substring(path.lastIndexOf('/') + 1);
 
+  /// The path of the document relative to the database root, starting with a
+  /// slash (for example `/users/alice`).
   String get path {
     final name = _rawDocument.name;
     // The database id may itself contain "/documents" or start with it.
@@ -425,15 +457,22 @@ class Document {
         : name.substring(name.indexOf('/documents') + 10);
   }
 
+  /// When the document was created, as reported by the server.
   DateTime get createTime => _rawDocument.createTime.toDateTime();
 
+  /// When the document was last updated, as reported by the server.
   DateTime get updateTime => _rawDocument.updateTime.toDateTime();
 
+  /// All fields of the document, decoded.
   Map<String, dynamic> get map =>
       _rawDocument.fields.map((key, _) => MapEntry(key, this[key]));
 
+  /// A reference to this document.
   DocumentReference get reference => DocumentReference(_gateway, path);
 
+  /// The decoded value of the field [key], or null if the document has no such
+  /// field. Values are `null`, `bool`, `int`, `double`, `String`, `DateTime`,
+  /// `Uint8List`, [DocumentReference], [GeoPoint], `List` or `Map`.
   dynamic operator [](String key) {
     if (!_rawDocument.fields.containsKey(key)) return null;
     return TypeUtil.decode(_rawDocument.fields[key]!, _gateway);
@@ -450,13 +489,18 @@ class SetOptions {
   /// this apart from `update` in the official SDKs.
   final bool merge;
 
+  /// Creates options; [merge] defaults to false.
   const SetOptions({this.merge = false});
 }
 
+/// A geographic location, as latitude and longitude in degrees.
 class GeoPoint {
+  /// The latitude in degrees.
   final double latitude;
+  /// The longitude in degrees.
   final double longitude;
 
+  /// Creates a location at [latitude] and [longitude].
   const GeoPoint(this.latitude, this.longitude);
 
   /// Creates the [GeoPoint] instance using [LatLng].
@@ -482,10 +526,13 @@ class GeoPoint {
   int get hashCode => latitude.hashCode ^ longitude.hashCode;
 }
 
+/// A page of results of a paged read, for example `CollectionReference.get`.
 class Page<T> extends ListBase<T> {
   final _list = <T>[];
+  /// The token to pass to the next `get` call; empty on the last page.
   final String nextPageToken;
 
+  /// Whether another page follows this one.
   bool get hasNextPage => nextPageToken.isNotEmpty;
 
   @override
@@ -500,14 +547,18 @@ class Page<T> extends ListBase<T> {
   @override
   void operator []=(int index, T value) => _list[index] = value;
 
+  /// Creates a page with the given items and [nextPageToken].
   Page(Iterable<T> iterable, this.nextPageToken) {
     _list.addAll(iterable);
   }
 }
 
+/// A query on a collection or collection group. Obtain one with
+/// `CollectionReference.where`, `orderBy`, `limit` or `Firestore.collectionGroup`.
 class QueryReference extends Reference {
   final StructuredQuery _structuredQuery = StructuredQuery();
 
+  /// For internal use; use `CollectionReference.where` and friends.
   @internal
   QueryReference(super.gateway, super.path) {
     _structuredQuery.from
@@ -619,6 +670,7 @@ class QueryReference extends Reference {
     return this;
   }
 
+  /// Runs the query and returns the matching documents.
   Future<List<Document>> get() => _gateway.runQuery(_structuredQuery, fullPath);
 
   /// Listens to the documents matching this query (including [where],

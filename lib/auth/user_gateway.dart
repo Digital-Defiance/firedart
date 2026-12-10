@@ -4,11 +4,14 @@ import 'package:firedart/auth/client.dart';
 import 'package:firedart/auth/token_provider.dart';
 import 'package:firedart/emulator.dart';
 
+/// Internal: the account requests behind [FirebaseAuth] that need a signed-in
+/// user.
 class UserGateway {
   final UserClient _client;
 
   final String _baseUrl;
 
+  /// Creates a gateway that signs requests with tokens from [tokenProvider].
   UserGateway(
     KeyClient client,
     TokenProvider tokenProvider, {
@@ -19,21 +22,25 @@ class UserGateway {
                ? 'https://identitytoolkit.googleapis.com'
                : 'http://${emulator.host}:${emulator.port}/identitytoolkit.googleapis.com';
 
+  /// Sends a verification email to the signed-in user.
   Future<void> requestEmailVerification({String? langCode}) => _post(
     'sendOobCode',
     {'requestType': 'VERIFY_EMAIL'},
     headers: {if (langCode != null) 'X-Firebase-Locale': langCode},
   );
 
+  /// Reads the profile of the signed-in user.
   Future<User> getUser() async {
     var map = await _post('lookup', {});
     return User.fromMap(map['users'][0]);
   }
 
+  /// Changes the password of the signed-in user.
   Future<void> changePassword(String password) async {
     await _post('update', {'password': password});
   }
 
+  /// Updates the display name and/or photo URL.
   Future<void> updateProfile(String? displayName, String? photoUrl) async {
     assert(displayName != null || photoUrl != null);
     await _post('update', {
@@ -42,6 +49,7 @@ class UserGateway {
     });
   }
 
+  /// Deletes the account of the signed-in user.
   Future<void> deleteAccount() async {
     await _post('delete', {});
   }
@@ -63,13 +71,20 @@ class UserGateway {
   }
 }
 
+/// A Firebase Auth user account.
 class User {
+  /// The user id (`localId`).
   final String id;
+  /// The display name, or null if not set.
   final String? displayName;
+  /// The URL of the profile photo, or null if not set.
   final String? photoUrl;
+  /// The email address, or null for accounts without one (for example anonymous).
   final String? email;
+  /// Whether the email address is verified; null if the server did not say.
   final bool? emailVerified;
 
+  /// Creates a [User] from a JSON [map] of the Identity Toolkit API.
   User.fromMap(Map<String, dynamic> map)
     : id = map['localId'],
       displayName = map['displayName'],
@@ -92,6 +107,7 @@ class User {
     }
   }
 
+  /// The user as a JSON map, the inverse of [User.fromMap].
   Map<String, dynamic> toMap() => {
     'localId': id,
     'displayName': displayName,
