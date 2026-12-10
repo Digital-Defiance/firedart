@@ -5,6 +5,7 @@
 - Add Firebase Auth emulator support via `emulator:` on `FirebaseAuth` (#123); auth requests are now sent as JSON
 - Fix Firestore Listen requests failing with `Database name ... has extra characters` (#121)
 - Tests run against the Firebase emulators (`tool/test.sh`); drop dev dependency firebase_admin
+- Fix collection streams keeping deleted documents (#118)
 ## 0.9.8
 - Add retry functionality to Firestore streams (fum36205)
 - Regenerate RPC stubs (fum36205)

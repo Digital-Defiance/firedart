@@ -93,24 +93,19 @@ void main() {
       await events.cancel();
     });
 
-    test(
-      'drops deleted documents',
-      () async {
-        final collection = firestore.collection('stream_delete');
-        await collection.document('a').set({'value': 1});
-        await collection.document('b').set({'value': 2});
-        final events = StreamIterator(collection.stream);
-        await _next(events, (l) => l.length == 2);
+    test('drops deleted documents', () async {
+      final collection = firestore.collection('stream_delete');
+      await collection.document('a').set({'value': 1});
+      await collection.document('b').set({'value': 2});
+      final events = StreamIterator(collection.stream);
+      await _next(events, (l) => l.length == 2);
 
-        await collection.document('a').delete();
-        final documents = await _next(events, (l) => l.length == 1);
-        expect(documents.single.id, 'b');
+      await collection.document('a').delete();
+      final documents = await _next(events, (l) => l.length == 1);
+      expect(documents.single.id, 'b');
 
-        await events.cancel();
-      },
-      skip:
-          'Known bug (upstream #118): the emitted list keeps deleted documents',
-    );
+      await events.cancel();
+    });
 
     test('emits existing documents to a late subscriber', () async {
       final collection = firestore.collection('stream_existing');
