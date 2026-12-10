@@ -1,4 +1,5 @@
 ## 0.10.0
+- Add `isNotEqualTo` and `notIn` to `where` (#49)
 - Add `SetOptions(merge: true)` to `set` on documents, `WriteBatch` and `Transaction` (#71)
 - Add `FieldValue.increment` for `set`/`update`, `WriteBatch` and `Transaction` (#63)
 - Add `FieldValue.serverTimestamp` (not requested upstream; it uses the same field-transform mechanism)

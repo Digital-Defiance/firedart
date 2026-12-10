@@ -141,9 +141,18 @@ class CollectionReference extends Reference {
     }
   }
 
+  /// Returns a query that additionally filters documents by [fieldPath].
+  ///
+  /// [isNotEqualTo] matches documents whose field exists and differs from the
+  /// value; documents without the field are excluded. [notIn] matches
+  /// documents whose field exists and equals none of the listed values (at
+  /// most 10). Neither can be used with a `null` value, and Firestore only
+  /// allows one not-equal/`notIn` filter per query and requires the first
+  /// [orderBy] to be on the same field.
   QueryReference where(
     String fieldPath, {
     dynamic isEqualTo,
+    dynamic isNotEqualTo,
     dynamic isLessThan,
     dynamic isLessThanOrEqualTo,
     dynamic isGreaterThan,
@@ -151,10 +160,12 @@ class CollectionReference extends Reference {
     dynamic arrayContains,
     List<dynamic>? arrayContainsAny,
     List<dynamic>? whereIn,
+    List<dynamic>? notIn,
     bool isNull = false,
   }) {
     return QueryReference(gateway, path).where(fieldPath,
         isEqualTo: isEqualTo,
+        isNotEqualTo: isNotEqualTo,
         isLessThan: isLessThan,
         isLessThanOrEqualTo: isLessThanOrEqualTo,
         isGreaterThan: isGreaterThan,
@@ -162,6 +173,7 @@ class CollectionReference extends Reference {
         arrayContains: arrayContains,
         arrayContainsAny: arrayContainsAny,
         whereIn: whereIn,
+        notIn: notIn,
         isNull: isNull);
   }
 
@@ -500,9 +512,18 @@ class QueryReference extends Reference {
         .add(StructuredQuery_CollectionSelector()..collectionId = id);
   }
 
+  /// Returns a query that additionally filters documents by [fieldPath].
+  ///
+  /// [isNotEqualTo] matches documents whose field exists and differs from the
+  /// value; documents without the field are excluded. [notIn] matches
+  /// documents whose field exists and equals none of the listed values (at
+  /// most 10). Neither can be used with a `null` value, and Firestore only
+  /// allows one not-equal/`notIn` filter per query and requires the first
+  /// [orderBy] to be on the same field.
   QueryReference where(
     String fieldPath, {
     dynamic isEqualTo,
+    dynamic isNotEqualTo,
     dynamic isLessThan,
     dynamic isLessThanOrEqualTo,
     dynamic isGreaterThan,
@@ -510,11 +531,16 @@ class QueryReference extends Reference {
     dynamic arrayContains,
     List<dynamic>? arrayContainsAny,
     List<dynamic>? whereIn,
+    List<dynamic>? notIn,
     bool isNull = false,
   }) {
     if (isEqualTo != null) {
       _addFilter(fieldPath, isEqualTo,
           operator: StructuredQuery_FieldFilter_Operator.EQUAL);
+    }
+    if (isNotEqualTo != null) {
+      _addFilter(fieldPath, isNotEqualTo,
+          operator: StructuredQuery_FieldFilter_Operator.NOT_EQUAL);
     }
     if (isLessThan != null) {
       _addFilter(fieldPath, isLessThan,
@@ -543,6 +569,10 @@ class QueryReference extends Reference {
     if (whereIn != null) {
       _addFilter(fieldPath, whereIn,
           operator: StructuredQuery_FieldFilter_Operator.IN);
+    }
+    if (notIn != null) {
+      _addFilter(fieldPath, notIn,
+          operator: StructuredQuery_FieldFilter_Operator.NOT_IN);
     }
     if (isNull) {
       _addFilter(fieldPath, null);
