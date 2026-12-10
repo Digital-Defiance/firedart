@@ -1,4 +1,5 @@
 ## 0.10.0
+- Add `WriteBatch` via `Firestore.batch()` for atomic batched writes (#90, #126)
 - Fix `userId` being null after `signInWithCustomToken`
 - Add `QueryReference.stream` to listen to queries (#122, #88, #69)
 - Update to grpc 5 and protobuf 6 (requires Dart SDK 3.7+)

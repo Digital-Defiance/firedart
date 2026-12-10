@@ -1,7 +1,9 @@
 import 'dart:collection';
 
+import 'package:firedart/generated/google/firestore/v1/common.pb.dart';
 import 'package:firedart/generated/google/firestore/v1/document.pb.dart' as fs;
 import 'package:firedart/generated/google/firestore/v1/query.pb.dart';
+import 'package:firedart/generated/google/firestore/v1/write.pb.dart';
 import 'package:protobuf/well_known_types/google/protobuf/wrappers.pb.dart';
 import 'package:firedart/generated/google/type/latlng.pb.dart';
 import 'package:grpc/grpc.dart';
@@ -168,6 +170,85 @@ class DocumentReference extends Reference {
 
   /// Deletes a document.
   Future<void> delete() async => await _gateway.deleteDocument(fullPath);
+}
+
+/// Accumulates writes and applies them atomically with [commit].
+///
+/// Obtain one with `Firestore.batch()`. Either all writes are applied or none.
+/// A batch can be committed only once. The server limits the number of writes
+/// per batch (500 at the time of writing).
+///
+/// The write methods behave like their [DocumentReference] counterparts, which
+/// differs from the official SDKs: [update] creates the document if it does
+/// not exist.
+class WriteBatch {
+  final FirestoreGateway _gateway;
+  final List<Write> _writes = [];
+  bool _committed = false;
+
+  WriteBatch(this._gateway);
+
+  /// Creates or replaces [document]. Fields not in [map] are deleted.
+  WriteBatch set(DocumentReference document, Map<String, dynamic> map) =>
+      _add(document, (name) => Write()..update = _encode(document, map));
+
+  /// Creates [document]. [commit] fails with a [GrpcError] with code
+  /// [StatusCode.alreadyExists] if the document exists.
+  WriteBatch create(DocumentReference document, Map<String, dynamic> map) =>
+      _add(
+        document,
+        (name) =>
+            Write()
+              ..update = _encode(document, map)
+              ..currentDocument = (Precondition()..exists = false),
+      );
+
+  /// Writes the fields in [map] to [document], leaving other fields
+  /// unchanged. Creates the document if it does not exist.
+  WriteBatch update(DocumentReference document, Map<String, dynamic> map) {
+    final encoded = _encode(document, map);
+    return _add(
+      document,
+      (name) =>
+          Write()
+            ..update = encoded
+            ..updateMask =
+                (DocumentMask()..fieldPaths.addAll(encoded.fields.keys)),
+    );
+  }
+
+  /// Deletes [document]. Does nothing if the document does not exist.
+  WriteBatch delete(DocumentReference document) =>
+      _add(document, (name) => Write()..delete = name);
+
+  /// Sends all writes in one atomic request. Throws [StateError] if the batch
+  /// was already committed. An empty batch completes without a request.
+  Future<void> commit() async {
+    _checkOpen();
+    _committed = true;
+    if (_writes.isEmpty) return;
+    await _gateway.commit(_writes);
+  }
+
+  fs.Document _encode(DocumentReference document, Map<String, dynamic> map) =>
+      document._encodeMap(map)..name = document.fullPath;
+
+  WriteBatch _add(DocumentReference document, Write Function(String) build) {
+    _checkOpen();
+    if (!identical(document._gateway, _gateway)) {
+      throw ArgumentError.value(
+        document,
+        'document',
+        'belongs to a different Firestore instance',
+      );
+    }
+    _writes.add(build(document.fullPath));
+    return this;
+  }
+
+  void _checkOpen() {
+    if (_committed) throw StateError('This WriteBatch was already committed');
+  }
 }
 
 class Document {
