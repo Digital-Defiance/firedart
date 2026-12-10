@@ -47,12 +47,10 @@ Future main() async {
     expect(auth.isSignedIn, false);
   });
 
-  // The signInWithCustomToken response has no localId, so TokenProvider stores
-  // a null user id. No upstream issue number; Phase 1 candidate.
   test('User id after custom token sign-in', () async {
     await auth.signInWithCustomToken(createCustomToken('test'));
     expect(auth.userId, 'test');
-  }, skip: 'Known bug: userId is null after signInWithCustomToken');
+  });
 
   test('Sign In Anonymously', () async {
     expect(auth.isSignedIn, false);

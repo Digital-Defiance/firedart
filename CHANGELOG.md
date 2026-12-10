@@ -1,4 +1,5 @@
 ## 0.10.0
+- Fix `userId` being null after `signInWithCustomToken`
 - Add `QueryReference.stream` to listen to queries (#122, #88, #69)
 - Update to grpc 5 and protobuf 6 (requires Dart SDK 3.7+)
 - Regenerate Firestore RPC stubs from current googleapis protos using protoc_plugin 25.1.0
