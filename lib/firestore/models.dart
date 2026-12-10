@@ -172,54 +172,74 @@ class DocumentReference extends Reference {
   Future<void> delete() async => await _gateway.deleteDocument(fullPath);
 }
 
+/// Write operations shared by [WriteBatch] and [Transaction].
+///
+/// The write methods behave like their [DocumentReference] counterparts, which
+/// differs from the official SDKs: [update] creates the document if it does
+/// not exist.
+abstract class _WriteBuffer<T extends _WriteBuffer<T>> {
+  final FirestoreGateway _gateway;
+  final List<Write> _writes;
+
+  _WriteBuffer(this._gateway, this._writes);
+
+  /// Creates or replaces [document]. Fields not in [map] are deleted.
+  T set(DocumentReference document, Map<String, dynamic> map) =>
+      _add(document, (name) => Write()..update = _encode(document, map));
+
+  /// Creates [document]. The commit fails with a [GrpcError] with code
+  /// [StatusCode.alreadyExists] if the document exists.
+  T create(DocumentReference document, Map<String, dynamic> map) => _add(
+        document,
+        (name) => Write()
+          ..update = _encode(document, map)
+          ..currentDocument = (Precondition()..exists = false),
+      );
+
+  /// Writes the fields in [map] to [document], leaving other fields
+  /// unchanged. Creates the document if it does not exist.
+  T update(DocumentReference document, Map<String, dynamic> map) {
+    final encoded = _encode(document, map);
+    return _add(
+      document,
+      (name) => Write()
+        ..update = encoded
+        ..updateMask = (DocumentMask()..fieldPaths.addAll(encoded.fields.keys)),
+    );
+  }
+
+  /// Deletes [document]. Does nothing if the document does not exist.
+  T delete(DocumentReference document) =>
+      _add(document, (name) => Write()..delete = name);
+
+  void _checkOpen();
+
+  fs.Document _encode(DocumentReference document, Map<String, dynamic> map) =>
+      document._encodeMap(map)..name = document.fullPath;
+
+  T _add(DocumentReference document, Write Function(String) build) {
+    _checkOpen();
+    if (!identical(document._gateway, _gateway)) {
+      throw ArgumentError.value(
+        document,
+        'document',
+        'belongs to a different Firestore instance',
+      );
+    }
+    _writes.add(build(document.fullPath));
+    return this as T;
+  }
+}
+
 /// Accumulates writes and applies them atomically with [commit].
 ///
 /// Obtain one with `Firestore.batch()`. Either all writes are applied or none.
 /// A batch can be committed only once. The server limits the number of writes
 /// per batch (500 at the time of writing).
-///
-/// The write methods behave like their [DocumentReference] counterparts, which
-/// differs from the official SDKs: [update] creates the document if it does
-/// not exist.
-class WriteBatch {
-  final FirestoreGateway _gateway;
-  final List<Write> _writes = [];
+class WriteBatch extends _WriteBuffer<WriteBatch> {
   bool _committed = false;
 
-  WriteBatch(this._gateway);
-
-  /// Creates or replaces [document]. Fields not in [map] are deleted.
-  WriteBatch set(DocumentReference document, Map<String, dynamic> map) =>
-      _add(document, (name) => Write()..update = _encode(document, map));
-
-  /// Creates [document]. [commit] fails with a [GrpcError] with code
-  /// [StatusCode.alreadyExists] if the document exists.
-  WriteBatch create(DocumentReference document, Map<String, dynamic> map) =>
-      _add(
-        document,
-        (name) =>
-            Write()
-              ..update = _encode(document, map)
-              ..currentDocument = (Precondition()..exists = false),
-      );
-
-  /// Writes the fields in [map] to [document], leaving other fields
-  /// unchanged. Creates the document if it does not exist.
-  WriteBatch update(DocumentReference document, Map<String, dynamic> map) {
-    final encoded = _encode(document, map);
-    return _add(
-      document,
-      (name) =>
-          Write()
-            ..update = encoded
-            ..updateMask =
-                (DocumentMask()..fieldPaths.addAll(encoded.fields.keys)),
-    );
-  }
-
-  /// Deletes [document]. Does nothing if the document does not exist.
-  WriteBatch delete(DocumentReference document) =>
-      _add(document, (name) => Write()..delete = name);
+  WriteBatch(FirestoreGateway gateway) : super(gateway, []);
 
   /// Sends all writes in one atomic request. Throws [StateError] if the batch
   /// was already committed. An empty batch completes without a request.
@@ -230,10 +250,36 @@ class WriteBatch {
     await _gateway.commit(_writes);
   }
 
-  fs.Document _encode(DocumentReference document, Map<String, dynamic> map) =>
-      document._encodeMap(map)..name = document.fullPath;
+  @override
+  void _checkOpen() {
+    if (_committed) throw StateError('This WriteBatch was already committed');
+  }
+}
 
-  WriteBatch _add(DocumentReference document, Write Function(String) build) {
+/// A set of reads and buffered writes that is applied atomically.
+///
+/// Passed to the handler of `Firestore.runTransaction`; do not create one
+/// directly. Writes are buffered and sent in one commit after the handler
+/// returns. Do all reads with [get] before the writes. A transaction can only
+/// be used while its handler is running; afterwards every method throws
+/// [StateError].
+class Transaction extends _WriteBuffer<Transaction> {
+  final List<int> _id;
+  final bool Function() _isOpen;
+
+  /// Used by `Firestore.runTransaction`. [writes] is the buffer the caller
+  /// commits, and [isOpen] tells whether the transaction can still be used.
+  Transaction(
+    FirestoreGateway gateway,
+    this._id,
+    List<Write> writes,
+    this._isOpen,
+  ) : super(gateway, writes);
+
+  /// Reads [document] as part of the transaction. Throws a [GrpcError] with
+  /// code [StatusCode.notFound] if it does not exist, like
+  /// [DocumentReference.get].
+  Future<Document> get(DocumentReference document) {
     _checkOpen();
     if (!identical(document._gateway, _gateway)) {
       throw ArgumentError.value(
@@ -242,12 +288,14 @@ class WriteBatch {
         'belongs to a different Firestore instance',
       );
     }
-    _writes.add(build(document.fullPath));
-    return this;
+    return _gateway.getDocument(document.fullPath, transaction: _id);
   }
 
+  @override
   void _checkOpen() {
-    if (_committed) throw StateError('This WriteBatch was already committed');
+    if (!_isOpen()) {
+      throw StateError('This Transaction is no longer active');
+    }
   }
 }
 
