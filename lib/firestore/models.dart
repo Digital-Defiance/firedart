@@ -338,6 +338,18 @@ class QueryReference extends Reference {
 
   Future<List<Document>> get() => _gateway.runQuery(_structuredQuery, fullPath);
 
+  /// Listens to the documents matching this query (including [where],
+  /// [orderBy] and [limit]).
+  ///
+  /// Every event is the full current result, ordered like the query. Events
+  /// are emitted when matching documents are added, modified or removed, and
+  /// when documents start or stop matching. The stream is closed when the last
+  /// listener cancels and retries when the connection fails. Changes made to
+  /// this [QueryReference] after calling [stream] do not affect a running
+  /// stream.
+  Stream<List<Document>> get stream =>
+      _gateway.streamQuery(_structuredQuery, fullPath);
+
   void _addFilter(String fieldPath, dynamic value,
       {StructuredQuery_FieldFilter_Operator? operator}) {
     var queryFilter = StructuredQuery_Filter();
