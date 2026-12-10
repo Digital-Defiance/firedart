@@ -7,3 +7,5 @@ export 'package:firedart/firestore/firestore.dart';
 export 'package:firedart/firestore/models.dart';
 export 'package:grpc/grpc.dart' show GrpcError;
 export 'package:firedart/firestore/field_value.dart';
+export 'package:firedart/firestore/firestore_gateway.dart'
+    show RequestAuthenticator;

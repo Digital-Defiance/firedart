@@ -7,6 +7,7 @@ import 'package:firedart/generated/google/firestore/v1/write.pb.dart';
 import 'package:protobuf/well_known_types/google/protobuf/wrappers.pb.dart';
 import 'package:firedart/generated/google/type/latlng.pb.dart';
 import 'package:grpc/grpc.dart';
+import 'package:meta/meta.dart';
 
 import 'field_path.dart';
 import 'field_value.dart';
@@ -21,11 +22,13 @@ abstract class Reference {
 
   String get fullPath => '${_gateway.database}/$path';
 
+  @internal
   Reference(this._gateway, String path)
       : path = _trimSlashes(path.startsWith(_gateway.database)
             ? path.substring(_gateway.database.length + 1)
             : path);
 
+  @internal
   factory Reference.create(FirestoreGateway gateway, String path) {
     return _trimSlashes(path).split('/').length % 2 == 0
         ? DocumentReference(gateway, path)
@@ -120,12 +123,11 @@ class _EncodedWrite {
 }
 
 class CollectionReference extends Reference {
-  final FirestoreGateway gateway;
-
   /// Constructs a [CollectionReference] using [FirestoreGateway] and path.
   ///
   /// Throws [Exception] if path contains odd amount of '/'.
-  CollectionReference(this.gateway, String path) : super(gateway, path) {
+  @internal
+  CollectionReference(super.gateway, super.path) {
     if (fullPath.split('/').length % 2 == 1) {
       throw Exception('Path is not a collection: $path');
     }
@@ -153,7 +155,7 @@ class CollectionReference extends Reference {
     List<Object?>? notIn,
     bool isNull = false,
   }) {
-    return QueryReference(gateway, path).where(fieldPath,
+    return QueryReference(_gateway, path).where(fieldPath,
         isEqualTo: isEqualTo,
         isNotEqualTo: isNotEqualTo,
         isLessThan: isLessThan,
@@ -174,11 +176,11 @@ class CollectionReference extends Reference {
   /// After a [CollectionReference] order by call, you cannot add any more [orderBy]
   /// calls.
   QueryReference orderBy(String fieldPath, {bool descending = false}) =>
-      QueryReference(gateway, path).orderBy(fieldPath, descending: descending);
+      QueryReference(_gateway, path).orderBy(fieldPath, descending: descending);
 
   /// Returns [CollectionReference] that's additionally limited to only return up
   /// to the specified number of documents.
-  QueryReference limit(int count) => QueryReference(gateway, path).limit(count);
+  QueryReference limit(int count) => QueryReference(_gateway, path).limit(count);
 
   DocumentReference document(String id) =>
       DocumentReference(_gateway, '$path/$id');
@@ -195,6 +197,7 @@ class CollectionReference extends Reference {
 }
 
 class DocumentReference extends Reference {
+  @internal
   DocumentReference(FirestoreGateway gateway, String path)
       : super(gateway, path) {
     if (fullPath.split('/').length % 2 == 0) {
@@ -343,6 +346,7 @@ abstract class _WriteBuffer<T extends _WriteBuffer<T>> {
 class WriteBatch extends _WriteBuffer<WriteBatch> {
   bool _committed = false;
 
+  @internal
   WriteBatch(FirestoreGateway gateway) : super(gateway, []);
 
   /// Sends all writes in one atomic request. Throws [StateError] if the batch
@@ -373,6 +377,7 @@ class Transaction extends _WriteBuffer<Transaction> {
 
   /// Used by `Firestore.runTransaction`. [writes] is the buffer the caller
   /// commits, and [isOpen] tells whether the transaction can still be used.
+  @internal
   Transaction(
     FirestoreGateway gateway,
     this._id,
@@ -407,6 +412,7 @@ class Document {
   final FirestoreGateway _gateway;
   final fs.Document _rawDocument;
 
+  @internal
   Document(this._gateway, this._rawDocument);
 
   String get id => path.substring(path.lastIndexOf('/') + 1);
@@ -502,12 +508,14 @@ class Page<T> extends ListBase<T> {
 class QueryReference extends Reference {
   final StructuredQuery _structuredQuery = StructuredQuery();
 
+  @internal
   QueryReference(super.gateway, super.path) {
     _structuredQuery.from
         .add(StructuredQuery_CollectionSelector()..collectionId = id);
   }
 
   /// A query over every collection with the id [collectionId] in the database.
+  @internal
   QueryReference.collectionGroup(FirestoreGateway gateway, String collectionId)
       : super(gateway, collectionId) {
     _structuredQuery.from.add(StructuredQuery_CollectionSelector()
