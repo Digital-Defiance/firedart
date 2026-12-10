@@ -141,16 +141,16 @@ class CollectionReference extends Reference {
   /// [orderBy] to be on the same field.
   QueryReference where(
     String fieldPath, {
-    dynamic isEqualTo,
-    dynamic isNotEqualTo,
-    dynamic isLessThan,
-    dynamic isLessThanOrEqualTo,
-    dynamic isGreaterThan,
-    dynamic isGreaterThanOrEqualTo,
-    dynamic arrayContains,
-    List<dynamic>? arrayContainsAny,
-    List<dynamic>? whereIn,
-    List<dynamic>? notIn,
+    Object? isEqualTo,
+    Object? isNotEqualTo,
+    Object? isLessThan,
+    Object? isLessThanOrEqualTo,
+    Object? isGreaterThan,
+    Object? isGreaterThanOrEqualTo,
+    Object? arrayContains,
+    List<Object?>? arrayContainsAny,
+    List<Object?>? whereIn,
+    List<Object?>? notIn,
     bool isNull = false,
   }) {
     return QueryReference(gateway, path).where(fieldPath,
@@ -525,16 +525,16 @@ class QueryReference extends Reference {
   /// [orderBy] to be on the same field.
   QueryReference where(
     String fieldPath, {
-    dynamic isEqualTo,
-    dynamic isNotEqualTo,
-    dynamic isLessThan,
-    dynamic isLessThanOrEqualTo,
-    dynamic isGreaterThan,
-    dynamic isGreaterThanOrEqualTo,
-    dynamic arrayContains,
-    List<dynamic>? arrayContainsAny,
-    List<dynamic>? whereIn,
-    List<dynamic>? notIn,
+    Object? isEqualTo,
+    Object? isNotEqualTo,
+    Object? isLessThan,
+    Object? isLessThanOrEqualTo,
+    Object? isGreaterThan,
+    Object? isGreaterThanOrEqualTo,
+    Object? arrayContains,
+    List<Object?>? arrayContainsAny,
+    List<Object?>? whereIn,
+    List<Object?>? notIn,
     bool isNull = false,
   }) {
     if (isEqualTo != null) {
@@ -625,7 +625,7 @@ class QueryReference extends Reference {
   Stream<List<Document>> get stream =>
       _gateway.streamQuery(_structuredQuery, fullPath);
 
-  void _addFilter(String fieldPath, dynamic value,
+  void _addFilter(String fieldPath, Object? value,
       {StructuredQuery_FieldFilter_Operator? operator}) {
     var queryFilter = StructuredQuery_Filter();
     if (value == null || operator == null) {

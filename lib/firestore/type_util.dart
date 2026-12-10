@@ -10,7 +10,7 @@ import 'package:fixnum/fixnum.dart';
 import 'firestore_gateway.dart';
 
 abstract class TypeUtil {
-  static fs.Value encode(dynamic value) {
+  static fs.Value encode(Object? value) {
     if (value == null) {
       return fs.Value()..nullValue = NullValue.NULL_VALUE;
     }

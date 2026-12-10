@@ -6,12 +6,12 @@ import 'models.dart';
 /// Compares decoded Firestore values using the server's ordering:
 /// null < bool < number < timestamp < string < bytes < reference < geopoint
 /// < array < map.
-int compareValues(dynamic a, dynamic b) {
+int compareValues(Object? a, Object? b) {
   final rankA = _typeRank(a);
   final rankB = _typeRank(b);
   if (rankA != rankB) return rankA.compareTo(rankB);
   if (a == null) return 0;
-  if (a is bool) return (a ? 1 : 0).compareTo(b ? 1 : 0);
+  if (a is bool) return (a ? 1 : 0).compareTo((b as bool) ? 1 : 0);
   if (a is num) return _compareNumbers(a, b as num);
   if (a is DateTime) return a.compareTo(b as DateTime);
   if (a is String) return _compareStrings(a, b as String);
@@ -26,7 +26,7 @@ int compareValues(dynamic a, dynamic b) {
     final latitude = a.latitude.compareTo(b.latitude);
     return latitude != 0 ? latitude : a.longitude.compareTo(b.longitude);
   }
-  if (a is List) return _compareLists<dynamic>(a, b as List, compareValues);
+  if (a is List) return _compareLists<Object?>(a, b as List, compareValues);
   if (a is Map) return _compareMaps(a, b as Map);
   return 0;
 }
@@ -63,9 +63,9 @@ int _comparePaths(String a, String b) {
   }
   return segmentsA.length.compareTo(segmentsB.length);
 }
-dynamic _field(Document document, String fieldPath) {
+Object? _field(Document document, String fieldPath) {
   final parts = parseFieldPath(fieldPath);
-  dynamic value = document[parts.first];
+  Object? value = document[parts.first];
   for (final part in parts.skip(1)) {
     if (value is! Map) return null;
     value = value[part];
@@ -73,7 +73,7 @@ dynamic _field(Document document, String fieldPath) {
   return value;
 }
 
-int _typeRank(dynamic value) {
+int _typeRank(Object? value) {
   if (value == null) return 0;
   if (value is bool) return 1;
   if (value is num) return 2;
