@@ -45,7 +45,7 @@ class TokenProvider {
 
   void setToken(Map<String, dynamic> map) {
     _tokenStore.setToken(
-      map['localId'],
+      map['localId'] ?? _userIdFromIdToken(map['idToken']),
       map['idToken'],
       map['refreshToken'],
       int.parse(map['expiresIn']),
@@ -80,6 +80,20 @@ class TokenProvider {
       case 400:
         signOut();
         throw AuthException(response.body);
+    }
+  }
+
+  /// The signInWithCustomToken response has no `localId`; the user id is a
+  /// claim of the id token instead.
+  static String? _userIdFromIdToken(String? idToken) {
+    try {
+      final payload = idToken!.split('.')[1];
+      final claims = json.decode(
+        utf8.decode(base64Url.decode(base64Url.normalize(payload))),
+      );
+      return claims['user_id'] ?? claims['sub'];
+    } catch (_) {
+      return null;
     }
   }
 
