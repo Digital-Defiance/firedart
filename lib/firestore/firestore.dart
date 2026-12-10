@@ -83,6 +83,28 @@ class Firestore {
   /// Creates a [WriteBatch] that applies several writes atomically.
   WriteBatch batch() => WriteBatch(_gateway);
 
+  /// Runs [handler] in a transaction and returns its result.
+  ///
+  /// Read documents with [Transaction.get] first, then buffer writes on the
+  /// [Transaction]; they are committed atomically when [handler] returns. If
+  /// the server aborts the transaction (for example because another client
+  /// changed a document that was read), [handler] runs again in a new
+  /// transaction, so it must not have side effects other than through the
+  /// [Transaction]. After [maxAttempts] runs the last [GrpcError] is thrown.
+  ///
+  /// If [handler] throws, the transaction is rolled back and the exception is
+  /// rethrown without a retry. Other commit errors are rethrown as well.
+  /// Throws [ArgumentError] if [maxAttempts] is less than 1.
+  Future<T> runTransaction<T>(
+    Future<T> Function(Transaction transaction) handler, {
+    int maxAttempts = 5,
+  }) {
+    if (maxAttempts < 1) {
+      throw ArgumentError.value(maxAttempts, 'maxAttempts', 'must be >= 1');
+    }
+    return _gateway.runTransaction(handler, maxAttempts);
+  }
+
   void close() {
     _gateway.close();
   }

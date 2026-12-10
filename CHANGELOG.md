@@ -1,4 +1,5 @@
 ## 0.10.0
+- Add `Firestore.runTransaction` with automatic retry on abort (#146)
 - Add `WriteBatch` via `Firestore.batch()` for atomic batched writes (#90, #126)
 - Fix `userId` being null after `signInWithCustomToken`
 - Add `QueryReference.stream` to listen to queries (#122, #88, #69)

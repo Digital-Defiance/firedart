@@ -55,6 +55,15 @@ batch.update(firestore.document("users/bob"), {"score": 10});
 batch.delete(firestore.document("users/carol"));
 await batch.commit();
 ```
+
+Reads and writes that depend on each other can run in a transaction. The handler may run more than once if the server aborts the transaction, so do all reads with `txn.get` first and keep side effects inside the transaction:
+```dart
+await firestore.runTransaction((txn) async {
+  var counter = firestore.document("stats/counter");
+  var n = (await txn.get(counter))["n"];
+  txn.update(counter, {"n": n + 1});
+});
+```
 Further usage examples can be found in the [integration tests](test/firebase_auth_test.dart).
 
 ### Auth emulator

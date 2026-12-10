@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:firedart/generated/google/firestore/v1/common.pb.dart';
 import 'package:firedart/generated/google/firestore/v1/document.pb.dart' as fs;
@@ -161,19 +162,80 @@ class FirestoreGateway {
     return Document(this, response);
   }
 
-  Future<Document> getDocument(path) async {
+  Future<Document> getDocument(path, {List<int>? transaction}) async {
+    final request = GetDocumentRequest()..name = path;
+    if (transaction != null) request.transaction = transaction;
     var rawDocument = await _client
-        .getDocument(GetDocumentRequest()..name = path)
+        .getDocument(request)
         .catchError(_handleError);
     return Document(this, rawDocument);
   }
 
-  Future<CommitResponse> commit(List<Write> writes) async {
+  Future<CommitResponse> commit(
+    List<Write> writes, {
+    List<int>? transaction,
+  }) async {
     final request =
         CommitRequest()
           ..database = _databaseName
           ..writes.addAll(writes);
+    if (transaction != null) request.transaction = transaction;
     return await _client.commit(request).catchError(_handleError);
+  }
+
+  Future<List<int>> beginTransaction({List<int>? retryTransaction}) async {
+    final readWrite = TransactionOptions_ReadWrite();
+    if (retryTransaction != null) readWrite.retryTransaction = retryTransaction;
+    final request =
+        BeginTransactionRequest()
+          ..database = _databaseName
+          ..options = (TransactionOptions()..readWrite = readWrite);
+    final response = await _client
+        .beginTransaction(request)
+        .catchError(_handleError);
+    return response.transaction;
+  }
+
+  Future<void> rollback(List<int> transaction) async {
+    final request =
+        RollbackRequest()
+          ..database = _databaseName
+          ..transaction = transaction;
+    await _client.rollback(request).catchError(_handleError);
+  }
+
+  Future<T> runTransaction<T>(
+    Future<T> Function(Transaction) handler,
+    int maxAttempts,
+  ) async {
+    final random = Random();
+    List<int>? previous;
+    for (var attempt = 1; ; attempt++) {
+      final id = await beginTransaction(retryTransaction: previous);
+      final writes = <Write>[];
+      var open = true;
+      final transaction = Transaction(this, id, writes, () => open);
+      try {
+        final result = await handler(transaction);
+        open = false;
+        await commit(writes, transaction: id);
+        return result;
+      } catch (e) {
+        open = false;
+        try {
+          await rollback(id);
+        } catch (_) {
+          // Best effort: the transaction may already be gone.
+        }
+        final aborted = e is GrpcError && e.code == StatusCode.aborted;
+        if (!aborted || attempt >= maxAttempts) rethrow;
+        previous = id;
+        final backoff = min(100 * (1 << (attempt - 1)), 1000);
+        await Future.delayed(
+          Duration(milliseconds: backoff + random.nextInt(backoff ~/ 2 + 1)),
+        );
+      }
+    }
   }
 
   Future<void> updateDocument(
