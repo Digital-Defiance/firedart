@@ -64,6 +64,16 @@ await firestore.runTransaction((txn) async {
   txn.update(counter, {"n": n + 1});
 });
 ```
+Array fields can be changed on the server with `FieldValue.arrayUnion` and `FieldValue.arrayRemove`, in `set`, `update`, batches and transactions. Concurrent writers do not overwrite each other:
+```dart
+var post = firestore.document("posts/1");
+await post.update({"tags": FieldValue.arrayUnion(["dart", "firestore"])});
+await post.update({"tags": FieldValue.arrayRemove(["firestore"])});
+
+var batch = firestore.batch();
+batch.update(post, {"stats": {"labels": FieldValue.arrayUnion(["new"])}});
+await batch.commit();
+```
 Further usage examples can be found in the [integration tests](test/firebase_auth_test.dart).
 
 ### Auth emulator

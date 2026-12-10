@@ -8,6 +8,7 @@ import 'package:protobuf/well_known_types/google/protobuf/wrappers.pb.dart';
 import 'package:firedart/generated/google/type/latlng.pb.dart';
 import 'package:grpc/grpc.dart';
 
+import 'field_value.dart';
 import 'firestore_gateway.dart';
 import 'type_util.dart';
 
@@ -52,9 +53,60 @@ abstract class Reference {
     return document;
   }
 
+  /// Splits [map] into the document fields and the [FieldValue] transforms.
+  static _EncodedWrite _encodeWrite(Map<String, dynamic> map) {
+    final encoded = _EncodedWrite();
+    _encodeInto(encoded, map, '', encoded.document.fields);
+    return encoded;
+  }
+
+  static bool _hasFieldValue(Map map) => map.values.any(
+      (value) => value is FieldValue || (value is Map && _hasFieldValue(value)));
+
+  static void _encodeInto(
+    _EncodedWrite encoded,
+    Map map,
+    String prefix,
+    Map<String, fs.Value> fields,
+  ) {
+    map.forEach((key, value) {
+      final path = prefix.isEmpty ? key : '$prefix.$key';
+      if (value is FieldValue) {
+        encoded.transforms.add(value.toTransform(path));
+      } else if (value is Map && _hasFieldValue(value)) {
+        final nested = fs.MapValue();
+        _encodeInto(encoded, value, path, nested.fields);
+        if (nested.fields.isNotEmpty) {
+          fields[key] = fs.Value()..mapValue = nested;
+        }
+      } else {
+        fields[key] = TypeUtil.encode(value);
+        encoded.maskPaths.add(path);
+      }
+    });
+  }
+
   static String _trimSlashes(String path) {
     path = path.startsWith('/') ? path.substring(1) : path;
     return path.endsWith('/') ? path.substring(0, path.length - 2) : path;
+  }
+}
+
+/// A map split into document fields and [FieldValue] transforms.
+class _EncodedWrite {
+  final fs.Document document = fs.Document();
+  final List<DocumentTransform_FieldTransform> transforms = [];
+
+  /// Paths of the plain (non-transform) values, used as the update mask.
+  final List<String> maskPaths = [];
+
+  Write toWrite(String name, {bool mask = false}) {
+    document.name = name;
+    final write = Write()
+      ..update = document
+      ..updateTransforms.addAll(transforms);
+    if (mask) write.updateMask = DocumentMask()..fieldPaths.addAll(maskPaths);
+    return write;
   }
 }
 
@@ -160,13 +212,31 @@ class DocumentReference extends Reference {
 
   /// Create or update a document.
   /// In the case of an update, any fields not referenced in the payload will be deleted.
-  Future<void> set(Map<String, dynamic> map) async =>
-      _gateway.updateDocument(fullPath, _encodeMap(map), false);
+  ///
+  /// Values in [map] can be [FieldValue]s, which the server applies to the
+  /// new document. The write is then sent as a commit instead of an update.
+  Future<void> set(Map<String, dynamic> map) async {
+    final encoded = Reference._encodeWrite(map);
+    if (encoded.transforms.isEmpty) {
+      return _gateway.updateDocument(fullPath, encoded.document, false);
+    }
+    await _gateway.commit([encoded.toWrite(fullPath)]);
+  }
 
   /// Create or update a document.
   /// In case of an update, fields not referenced in the payload will remain unchanged.
-  Future<void> update(Map<String, dynamic> map) =>
-      _gateway.updateDocument(fullPath, _encodeMap(map), true);
+  ///
+  /// Values in [map] can be [FieldValue]s, which the server applies to the
+  /// current value of the field. A map that contains [FieldValue]s replaces
+  /// only its plain fields, so its other fields and the sibling fields are
+  /// kept; without [FieldValue]s a top-level map replaces the existing map.
+  Future<void> update(Map<String, dynamic> map) async {
+    final encoded = Reference._encodeWrite(map);
+    if (encoded.transforms.isEmpty) {
+      return _gateway.updateDocument(fullPath, encoded.document, true);
+    }
+    await _gateway.commit([encoded.toWrite(fullPath, mask: true)]);
+  }
 
   /// Deletes a document.
   Future<void> delete() async => await _gateway.deleteDocument(fullPath);
@@ -177,6 +247,10 @@ class DocumentReference extends Reference {
 /// The write methods behave like their [DocumentReference] counterparts, which
 /// differs from the official SDKs: [update] creates the document if it does
 /// not exist.
+///
+/// Values in the maps can be [FieldValue]s, which the server applies
+/// atomically. In [update], a nested map that contains [FieldValue]s replaces
+/// only its plain fields and keeps its other fields.
 abstract class _WriteBuffer<T extends _WriteBuffer<T>> {
   final FirestoreGateway _gateway;
   final List<Write> _writes;
@@ -185,37 +259,28 @@ abstract class _WriteBuffer<T extends _WriteBuffer<T>> {
 
   /// Creates or replaces [document]. Fields not in [map] are deleted.
   T set(DocumentReference document, Map<String, dynamic> map) =>
-      _add(document, (name) => Write()..update = _encode(document, map));
+      _add(document, (name) => Reference._encodeWrite(map).toWrite(name));
 
   /// Creates [document]. The commit fails with a [GrpcError] with code
   /// [StatusCode.alreadyExists] if the document exists.
   T create(DocumentReference document, Map<String, dynamic> map) => _add(
         document,
-        (name) => Write()
-          ..update = _encode(document, map)
+        (name) => Reference._encodeWrite(map).toWrite(name)
           ..currentDocument = (Precondition()..exists = false),
       );
 
   /// Writes the fields in [map] to [document], leaving other fields
   /// unchanged. Creates the document if it does not exist.
-  T update(DocumentReference document, Map<String, dynamic> map) {
-    final encoded = _encode(document, map);
-    return _add(
-      document,
-      (name) => Write()
-        ..update = encoded
-        ..updateMask = (DocumentMask()..fieldPaths.addAll(encoded.fields.keys)),
-    );
-  }
+  T update(DocumentReference document, Map<String, dynamic> map) => _add(
+        document,
+        (name) => Reference._encodeWrite(map).toWrite(name, mask: true),
+      );
 
   /// Deletes [document]. Does nothing if the document does not exist.
   T delete(DocumentReference document) =>
       _add(document, (name) => Write()..delete = name);
 
   void _checkOpen();
-
-  fs.Document _encode(DocumentReference document, Map<String, dynamic> map) =>
-      document._encodeMap(map)..name = document.fullPath;
 
   T _add(DocumentReference document, Write Function(String) build) {
     _checkOpen();

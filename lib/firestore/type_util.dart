@@ -50,6 +50,15 @@ abstract class TypeUtil {
       return fs.Value()..geoPointValue = value.toLatLng();
     }
 
+    if (value is FieldValue) {
+      throw ArgumentError.value(
+        value,
+        'value',
+        'FieldValue is only supported as a value in the map of a set or '
+        'update, directly or nested in maps; not in lists, queries, '
+        'create or add',
+      );
+    }
     throw Exception('Unknown type: ${value.runtimeType}');
   }
 
