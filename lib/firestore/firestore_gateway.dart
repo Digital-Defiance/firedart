@@ -309,10 +309,11 @@ class FirestoreGateway {
   }
 
   void _setupClient({Emulator? emulator}) {
-    final callOptions =
-        _authenticator != null
-            ? CallOptions(providers: [_authenticator])
-            : null;
+    // Every call carries the resource prefix, as in the official SDKs.
+    final callOptions = CallOptions(
+      metadata: {'google-cloud-resource-prefix': _databaseName},
+      providers: [if (_authenticator != null) _authenticator],
+    );
     _listenStreamCache.clear();
     _channel =
         emulator == null

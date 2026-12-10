@@ -33,11 +33,11 @@ Future<void> _delete(Uri url) async {
   }
 }
 
-/// Removes all documents from the Firestore emulator.
-Future<void> clearFirestore() => _delete(
+/// Removes all documents of [databaseId] from the Firestore emulator.
+Future<void> clearFirestore({String databaseId = '(default)'}) => _delete(
   Uri.parse(
     'http://${firestoreEmulator.host}:${firestoreEmulator.port}'
-    '/emulator/v1/projects/$projectId/databases/(default)/documents',
+    '/emulator/v1/projects/$projectId/databases/$databaseId/documents',
   ),
 );
 

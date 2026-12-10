@@ -12,6 +12,14 @@ class Firestore {
   /* Singleton interface */
   static Firestore? _instance;
 
+  /// Initializes the singleton [Firestore] instance.
+  ///
+  /// [databaseId] selects a named database of the project and defaults to
+  /// `(default)`. The database must already exist (create it in the Firebase
+  /// console or with `gcloud firestore databases create`). The instance, and
+  /// all references, queries, streams, batches and transactions created from
+  /// it, use that database only. To use several databases, create one
+  /// [Firestore] instance for each.
   static Firestore initialize(
     String projectId, {
     bool useApplicationDefaultAuth = false,
@@ -60,6 +68,13 @@ class Firestore {
   /* Instance interface */
   final FirestoreGateway _gateway;
 
+  /// Creates a [Firestore] instance for [projectId].
+  ///
+  /// [databaseId] selects a named database of the project and defaults to
+  /// `(default)`. The database must already exist (create it in the Firebase
+  /// console or with `gcloud firestore databases create`). Everything created
+  /// from this instance uses that database only; create one instance for each
+  /// database you need.
   Firestore(
     String projectId, {
     String? databaseId,
