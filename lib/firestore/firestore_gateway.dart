@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firedart/generated/google/firestore/v1/common.pb.dart';
 import 'package:firedart/generated/google/firestore/v1/document.pb.dart' as fs;
@@ -7,6 +8,7 @@ import 'package:firedart/generated/google/firestore/v1/query.pb.dart';
 import 'package:grpc/grpc.dart';
 
 import '../firedart.dart';
+import 'value_comparator.dart';
 
 typedef RequestAuthenticator =
     Future<void>? Function(Map<String, String> metadata, String uri);
@@ -90,6 +92,50 @@ class FirestoreGateway {
     );
 
     return _mapCollectionStream(_listenStreamCache[path]!);
+  }
+
+  /// Listens to [structuredQuery]; every event is the full current result,
+  /// in query order.
+  Stream<List<Document>> streamQuery(
+    StructuredQuery structuredQuery,
+    String fullPath,
+  ) {
+    // Snapshot the query, so later changes to the QueryReference do not alter
+    // a running listener.
+    final query = structuredQuery.deepCopy();
+    // `#` cannot occur in a Firestore path, so the key never collides with
+    // collection or document keys.
+    final key = '$fullPath#${base64.encode(query.writeToBuffer())}';
+    final fieldPaths = query.orderBy.map((o) => o.field_1.fieldPath).toList();
+    final descending =
+        query.orderBy
+            .map((o) => o.direction == StructuredQuery_Direction.DESCENDING)
+            .toList();
+    final int Function(Document, Document)? compare =
+        fieldPaths.isEmpty
+            ? null
+            : (a, b) => compareDocuments(a, b, fieldPaths, descending);
+    if (!_listenStreamCache.containsKey(key)) {
+      final queryTarget =
+          Target_QueryTarget()
+            ..parent = fullPath.substring(0, fullPath.lastIndexOf('/'))
+            ..structuredQuery = query;
+      final request =
+          ListenRequest()
+            ..database = _databaseName
+            ..addTarget = (Target()..query = queryTarget);
+      _listenStreamCache[key] = _ListenStreamWrapper.create(
+        request,
+        (requestStream) => _client.listen(
+          requestStream,
+          options: CallOptions(
+            metadata: {'google-cloud-resource-prefix': _databaseName},
+          ),
+        ),
+        onDone: () => _listenStreamCache.remove(key),
+      );
+    }
+    return _mapCollectionStream(_listenStreamCache[key]!, compare: compare);
   }
 
   Future<Document> createDocument(
@@ -228,8 +274,15 @@ class FirestoreGateway {
   }
 
   Stream<List<Document>> _mapCollectionStream(
-    _ListenStreamWrapper listenRequestStream,
-  ) {
+    _ListenStreamWrapper listenRequestStream, {
+    int Function(Document, Document)? compare,
+  }) {
+    List<Document> snapshot() {
+      final documents = listenRequestStream.documentMap.values.toList();
+      if (compare != null) documents.sort(compare);
+      return documents;
+    }
+
     // After a RESET the server resends the whole result set; the snapshot is
     // only emitted once it is complete, so listeners never see a partial list.
     var resetting = false;
@@ -258,21 +311,28 @@ class FirestoreGateway {
                 }
                 if (type == TargetChange_TargetChangeType.CURRENT) {
                   resetting = false;
-                  return documentMap.values.toList();
+                  return snapshot();
                 }
                 return null;
               }
               if (response.hasDocumentChange()) {
-                documentMap[response.documentChange.document.name] = Document(
-                  this,
-                  response.documentChange.document,
-                );
+                final change = response.documentChange;
+                if (change.targetIds.isEmpty &&
+                    change.removedTargetIds.isNotEmpty) {
+                  // The document stopped matching the query.
+                  documentMap.remove(change.document.name);
+                } else {
+                  documentMap[change.document.name] = Document(
+                    this,
+                    change.document,
+                  );
+                }
               } else if (response.hasDocumentDelete()) {
                 documentMap.remove(response.documentDelete.document);
               } else if (response.hasDocumentRemove()) {
                 documentMap.remove(response.documentRemove.document);
               }
-              return resetting ? null : documentMap.values.toList();
+              return resetting ? null : snapshot();
             })
             .where((documents) => documents != null)
             .cast<List<Document>>();
@@ -280,7 +340,7 @@ class FirestoreGateway {
     // snapshot from the server, so replay the current one.
     return Stream<List<Document>>.multi((controller) {
       if (listenRequestStream.snapshotReady) {
-        controller.add(listenRequestStream.documentMap.values.toList());
+        controller.add(snapshot());
       }
       final subscription = mapped.listen(
         controller.add,
