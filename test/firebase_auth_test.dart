@@ -154,4 +154,25 @@ Future main() async {
     auth.signOut();
     await expect;
   });
+
+  // #73: events must be real bools, never null.
+  test('signInState emits false (not null) when signing out', () async {
+    final events = auth.signInState.take(2).toList().timeout(
+      Duration(seconds: 5),
+    );
+    await auth.signIn(email, password);
+    auth.signOut();
+    final received = await events;
+    expect(received, [true, false]);
+  });
+
+  test('signInState emits false when a bad refresh token signs out', () async {
+    final events = auth.signInState.take(2).toList().timeout(
+      Duration(seconds: 5),
+    );
+    await auth.signIn(email, password);
+    tokenStore.setToken('user_id', 'bad_token', 'bad_token', 0);
+    await expectLater(auth.getUser(), throwsA(isA<AuthException>()));
+    expect(await events, [true, false]);
+  });
 }
