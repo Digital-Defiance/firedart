@@ -61,6 +61,12 @@ await batch.commit();
 await firestore.document("users/alice").set({"score": 10}, SetOptions(merge: true));
 batch.set(firestore.document("users/bob"), {"score": 5}, SetOptions(merge: true));
 ```
+Field names can contain any characters, such as `user-id`, `my field` or `1st`. Keys of the maps you write (`set`, `update`, `create`, batches and transactions) are always literal field names, so a key with a dot like `"a.b"` is one field, not a nested path. In `where` and `orderBy` a dot separates nested fields (`"address.city"`); wrap a name that contains a dot in backticks to address it as one field:
+```dart
+await doc.update({"user-id": 1, "1st": true, "a.b": 2});
+await users.where("address.city", isEqualTo: "Oslo").get(); // nested field city in map address
+await users.where("`a.b`", isEqualTo: 2).get(); // the field named a.b
+```
 Reads and writes that depend on each other can run in a transaction. The handler may run more than once if the server aborts the transaction, so do all reads with `txn.get` first and keep side effects inside the transaction:
 ```dart
 await firestore.runTransaction((txn) async {

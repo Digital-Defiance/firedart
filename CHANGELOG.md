@@ -1,4 +1,5 @@
 ## 0.10.0
+- Fix `update` and queries failing with `Invalid property path` for field names with a leading digit, hyphens, spaces, dots or other special characters (#70). Write map keys are literal field names; in `where` and `orderBy` dots separate nested fields and backticks quote a name containing a dot
 - Add `isNotEqualTo` and `notIn` to `where` (#49)
 - Add `SetOptions(merge: true)` to `set` on documents, `WriteBatch` and `Transaction` (#71)
 - Add `FieldValue.increment` for `set`/`update`, `WriteBatch` and `Transaction` (#63)

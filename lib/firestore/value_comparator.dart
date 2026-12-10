@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'field_path.dart';
 import 'models.dart';
 
 /// Compares decoded Firestore values using the server's ordering:
@@ -31,6 +32,7 @@ int compareValues(dynamic a, dynamic b) {
 }
 
 /// Compares two documents by the values of [fieldPaths] (dot separated,
+/// backtick-quoted names allowed,
 /// `descending` flags in [descending]), breaking ties by document name in the
 /// direction of the last order, like Firestore's implicit `__name__` order.
 int compareDocuments(
@@ -51,7 +53,7 @@ int compareDocuments(
 }
 
 dynamic _field(Document document, String fieldPath) {
-  final parts = fieldPath.split('.');
+  final parts = parseFieldPath(fieldPath);
   dynamic value = document[parts.first];
   for (final part in parts.skip(1)) {
     if (value is! Map) return null;

@@ -10,6 +10,7 @@ import 'package:firedart/generated/google/firestore/v1/write.pb.dart';
 import 'package:grpc/grpc.dart';
 
 import '../firedart.dart';
+import 'field_path.dart';
 import 'value_comparator.dart';
 
 typedef RequestAuthenticator =
@@ -249,7 +250,7 @@ class FirestoreGateway {
 
     if (update) {
       var mask = DocumentMask();
-      document.fields.keys.forEach(mask.fieldPaths.add);
+      document.fields.keys.map(quoteFieldName).forEach(mask.fieldPaths.add);
       request.updateMask = mask;
     }
 
