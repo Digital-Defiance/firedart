@@ -155,6 +155,22 @@ Future main() async {
     await expect;
   });
 
+  // #75
+  test('emailVerified is false for new accounts and true once verified',
+      () async {
+    final signedUp = await auth.signUp('verify@example.com', 'new-password');
+    expect(signedUp.emailVerified, isFalse);
+    expect((await auth.getUser()).emailVerified, isFalse);
+
+    await auth.requestEmailVerification();
+    await verifyEmailOnEmulator('verify@example.com');
+
+    expect((await auth.getUser()).emailVerified, isTrue);
+    auth.signOut();
+    expect((await auth.signIn('verify@example.com', 'new-password'))
+        .emailVerified, isTrue);
+  });
+
   // #73: events must be real bools, never null.
   test('signInState emits false (not null) when signing out', () async {
     final events = auth.signInState.take(2).toList().timeout(

@@ -69,3 +69,27 @@ String createCustomToken(String uid) {
   });
   return '$header.$payload.';
 }
+
+/// Marks the email of [email] as verified by following the verification link
+/// the Auth emulator recorded after `requestEmailVerification`.
+Future<void> verifyEmailOnEmulator(String email) async {
+  final base = 'http://${authEmulator.host}:${authEmulator.port}';
+  final codes = json.decode(
+    (await http.get(
+      Uri.parse('$base/emulator/v1/projects/$projectId/oobCodes'),
+    )).body,
+  );
+  final code = (codes['oobCodes'] as List).lastWhere(
+    (c) => c['email'] == email && c['requestType'] == 'VERIFY_EMAIL',
+  );
+  final response = await http.post(
+    Uri.parse(
+      '$base/identitytoolkit.googleapis.com/v1/accounts:update?key=$apiKey',
+    ),
+    headers: {'content-type': 'application/json'},
+    body: json.encode({'oobCode': code['oobCode']}),
+  );
+  if (response.statusCode != 200) {
+    throw StateError('Verifying $email failed: ${response.body}');
+  }
+}

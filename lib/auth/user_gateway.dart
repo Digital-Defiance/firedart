@@ -75,7 +75,22 @@ class User {
       displayName = map['displayName'],
       photoUrl = map['photoUrl'],
       email = map['email'],
-      emailVerified = map['emailVerified'];
+      emailVerified =
+          map['emailVerified'] ?? _emailVerifiedClaim(map['idToken']);
+
+  /// The sign-in and sign-up responses carry no `emailVerified` field, but the
+  /// id token has an `email_verified` claim.
+  static bool? _emailVerifiedClaim(String? idToken) {
+    try {
+      final payload = idToken!.split('.')[1];
+      final claims = json.decode(
+        utf8.decode(base64Url.decode(base64Url.normalize(payload))),
+      );
+      return claims['email_verified'];
+    } catch (_) {
+      return null;
+    }
+  }
 
   Map<String, dynamic> toMap() => {
     'localId': id,
