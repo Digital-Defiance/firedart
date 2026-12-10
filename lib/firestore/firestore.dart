@@ -95,6 +95,31 @@ class Firestore {
 
   DocumentReference document(String path) => DocumentReference(_gateway, path);
 
+  /// Returns a query over all collections with the id [collectionId], at any
+  /// depth of the database, like `collectionGroup` in the official SDKs.
+  ///
+  /// The query supports `where`, `orderBy`, `limit`, `get()` and `stream` like
+  /// any other [QueryReference]. The returned [Document]s have their full
+  /// `path` (e.g. `/users/u1/posts/p1/items/c`), while `id` is only the last
+  /// segment. A plain `collection(id)` only returns the documents of the
+  /// collection at that exact path.
+  ///
+  /// Throws an [ArgumentError] if [collectionId] is empty or contains a `/`.
+  ///
+  /// Production Firestore needs a collection group index (with query scope
+  /// "Collection group") for queries that filter or order; the emulator does
+  /// not enforce indexes.
+  QueryReference collectionGroup(String collectionId) {
+    if (collectionId.isEmpty || collectionId.contains('/')) {
+      throw ArgumentError.value(
+        collectionId,
+        'collectionId',
+        'must be a non-empty collection id without "/"',
+      );
+    }
+    return QueryReference.collectionGroup(_gateway, collectionId);
+  }
+
   /// Creates a [WriteBatch] that applies several writes atomically.
   WriteBatch batch() => WriteBatch(_gateway);
 

@@ -35,6 +35,8 @@ int compareValues(dynamic a, dynamic b) {
 /// backtick-quoted names allowed,
 /// `descending` flags in [descending]), breaking ties by document name in the
 /// direction of the last order, like Firestore's implicit `__name__` order.
+/// Names compare segment by segment, so documents of different collections
+/// (e.g. in a collection group) sort like on the server.
 int compareDocuments(
   Document a,
   Document b,
@@ -48,10 +50,19 @@ int compareDocuments(
     );
     if (result != 0) return descending[i] ? -result : result;
   }
-  final result = _compareStrings(a.path, b.path);
+  final result = _comparePaths(a.path, b.path);
   return descending.isNotEmpty && descending.last ? -result : result;
 }
 
+int _comparePaths(String a, String b) {
+  final segmentsA = a.split('/');
+  final segmentsB = b.split('/');
+  for (var i = 0; i < segmentsA.length && i < segmentsB.length; i++) {
+    final result = _compareStrings(segmentsA[i], segmentsB[i]);
+    if (result != 0) return result;
+  }
+  return segmentsA.length.compareTo(segmentsB.length);
+}
 dynamic _field(Document document, String fieldPath) {
   final parts = parseFieldPath(fieldPath);
   dynamic value = document[parts.first];

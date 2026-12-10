@@ -97,6 +97,20 @@ To use a named database instead of `(default)`, pass its id. An instance talks t
 Firestore.initialize(projectId, databaseId: "my-db");
 var other = Firestore(projectId, databaseId: "other-db");
 ```
+To query every collection with a given id, whatever its parent (like `collectionGroup` in the official SDKs), use `collectionGroup`. It returns a query, so `where`, `orderBy`, `limit`, `get()` and `stream` work as usual. `Document.path` is the full path (e.g. `/posts/p1/comments/c1`) and `Document.id` its last segment.
+``` dart
+var comments = await firestore
+    .collectionGroup("comments")
+    .where("author", isEqualTo: "me")
+    .orderBy("createdAt")
+    .limit(10)
+    .get();
+firestore.collectionGroup("comments").orderBy("createdAt").stream.listen((comments) {
+  // All comments of all posts
+});
+```
+Production Firestore needs a collection group index for such queries when they filter or order (the emulator does not enforce indexes).
+
 Further usage examples can be found in the [integration tests](test/firebase_auth_test.dart).
 
 ### Auth emulator
