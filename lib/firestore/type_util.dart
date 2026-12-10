@@ -9,7 +9,10 @@ import 'package:fixnum/fixnum.dart';
 
 import 'firestore_gateway.dart';
 
+/// Converts between Dart values and Firestore protobuf values.
 abstract class TypeUtil {
+  /// Encodes [value] as a Firestore value. Throws an [Exception] for unsupported
+  /// types.
   static fs.Value encode(Object? value) {
     if (value == null) {
       return fs.Value()..nullValue = NullValue.NULL_VALUE;
@@ -62,6 +65,7 @@ abstract class TypeUtil {
     throw Exception('Unknown type: ${value.runtimeType}');
   }
 
+  /// Decodes a Firestore value into the Dart value described at `Document.[]`.
   static dynamic decode(fs.Value value, FirestoreGateway gateway) {
     switch (value.whichValueType()) {
       case fs.Value_ValueType.nullValue:

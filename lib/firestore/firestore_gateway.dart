@@ -13,12 +13,16 @@ import '../firedart.dart';
 import 'field_path.dart';
 import 'value_comparator.dart';
 
+/// Adds credentials to the request [metadata] (for example an `authorization`
+/// header) before a request to [uri] is sent.
 typedef RequestAuthenticator =
     Future<void>? Function(Map<String, String> metadata, String uri);
 
+/// Internal: the gRPC client behind [Firestore] and the references.
 class FirestoreGateway {
   final RequestAuthenticator? _authenticator;
 
+  /// The database path including `/documents`.
   final String database;
   final String _databaseName;
   final Emulator? _emulator;
@@ -29,6 +33,7 @@ class FirestoreGateway {
 
   late ClientChannel _channel;
 
+  /// Creates a gateway for [projectId] and the optional named [databaseId].
   FirestoreGateway(
     String projectId, {
     String? databaseId,
@@ -44,6 +49,7 @@ class FirestoreGateway {
     _setupClient(emulator: emulator);
   }
 
+  /// Reads a page of the collection at [path].
   Future<Page<Document>> getCollection(
     String path,
     int pageSize,
@@ -64,6 +70,7 @@ class FirestoreGateway {
     return Page(documents, response.nextPageToken);
   }
 
+  /// Listens to the collection at [path].
   Stream<List<Document>> streamCollection(String path) {
     if (_listenStreamCache.containsKey(path)) {
       return _mapCollectionStream(_listenStreamCache[path]!);
@@ -141,6 +148,8 @@ class FirestoreGateway {
     return _mapCollectionStream(_listenStreamCache[key]!, compare: compare);
   }
 
+  /// Creates [document] in the collection at [path], with [documentId] or a
+  /// random id if it is null.
   Future<Document> createDocument(
     String path,
     String? documentId,
@@ -163,6 +172,7 @@ class FirestoreGateway {
     return Document(this, response);
   }
 
+  /// Reads the document at [path], optionally inside [transaction].
   Future<Document> getDocument(path, {List<int>? transaction}) async {
     final request = GetDocumentRequest()..name = path;
     if (transaction != null) request.transaction = transaction;
@@ -172,6 +182,7 @@ class FirestoreGateway {
     return Document(this, rawDocument);
   }
 
+  /// Applies [writes] atomically, optionally as part of [transaction].
   Future<CommitResponse> commit(
     List<Write> writes, {
     List<int>? transaction,
@@ -184,6 +195,7 @@ class FirestoreGateway {
     return await _client.commit(request).catchError(_handleError);
   }
 
+  /// Starts a read-write transaction and returns its id.
   Future<List<int>> beginTransaction({List<int>? retryTransaction}) async {
     final readWrite = TransactionOptions_ReadWrite();
     if (retryTransaction != null) readWrite.retryTransaction = retryTransaction;
@@ -197,6 +209,7 @@ class FirestoreGateway {
     return response.transaction;
   }
 
+  /// Rolls back [transaction].
   Future<void> rollback(List<int> transaction) async {
     final request =
         RollbackRequest()
@@ -205,6 +218,8 @@ class FirestoreGateway {
     await _client.rollback(request).catchError(_handleError);
   }
 
+  /// Runs [handler] in a transaction, retrying up to [maxAttempts] times when the
+  /// server aborts it.
   Future<T> runTransaction<T>(
     Future<T> Function(Transaction) handler,
     int maxAttempts,
@@ -239,6 +254,8 @@ class FirestoreGateway {
     }
   }
 
+  /// Updates the fields of [document] at [path]; with [update] the document
+  /// must exist.
   Future<void> updateDocument(
     String path,
     fs.Document document,
@@ -257,10 +274,12 @@ class FirestoreGateway {
     await _client.updateDocument(request).catchError(_handleError);
   }
 
+  /// Deletes the document at [path].
   Future<void> deleteDocument(String path) => _client
       .deleteDocument(DeleteDocumentRequest()..name = path)
       .catchError(_handleError);
 
+  /// Listens to the document at [path]; emits null when it is deleted.
   Stream<Document?> streamDocument(String path) {
     if (_listenStreamCache.containsKey(path)) {
       return _mapDocumentStream(_listenStreamCache[path]!.stream);
@@ -287,6 +306,7 @@ class FirestoreGateway {
     return _mapDocumentStream(_listenStreamCache[path]!.stream);
   }
 
+  /// Runs [structuredQuery] below [fullPath].
   Future<List<Document>> runQuery(
     StructuredQuery structuredQuery,
     String fullPath,
@@ -302,6 +322,7 @@ class FirestoreGateway {
         .toList();
   }
 
+  /// Closes the channel and all streams.
   void close() {
     _listenStreamCache.forEach((_, stream) => stream.close());
     _listenStreamCache.clear();
