@@ -16,6 +16,7 @@ class FirestoreGateway {
 
   final String database;
   final String _databaseName;
+  final Emulator? _emulator;
 
   final Map<String, _ListenStreamWrapper> _listenStreamCache;
 
@@ -29,6 +30,7 @@ class FirestoreGateway {
     RequestAuthenticator? authenticator,
     Emulator? emulator,
   }) : _authenticator = authenticator,
+       _emulator = emulator,
        _databaseName =
            'projects/$projectId/databases/${databaseId ?? '(default)'}',
        database =
@@ -220,7 +222,7 @@ class FirestoreGateway {
           StatusCode.unauthenticated,
           StatusCode.dataLoss,
         ].contains(e.code)) {
-      _setupClient();
+      _setupClient(emulator: _emulator);
     }
     throw e;
   }
