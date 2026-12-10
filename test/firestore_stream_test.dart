@@ -107,6 +107,50 @@ void main() {
       await events.cancel();
     });
 
+    test('does not emit a document deleted just before listening', () async {
+      for (var i = 0; i < 20; i++) {
+        final collection = firestore.collection('stream_delete_listen_$i');
+        await collection.document('a').set({'value': 1});
+        await collection.document('b').set({'value': 2});
+        await collection.document('a').delete();
+
+        final events = StreamIterator(collection.stream);
+        final documents = await _next(events, (l) => l.isNotEmpty);
+        expect(documents.map((d) => d.id), ['b'], reason: 'iteration $i');
+        await events.cancel();
+      }
+    });
+
+    test(
+      'a second stream opened after a delete excludes the document',
+      () async {
+        final collection = firestore.collection('stream_delete_second');
+        await collection.document('a').set({'value': 1});
+        await collection.document('b').set({'value': 2});
+        final first = StreamIterator(collection.stream);
+        await _next(first, (l) => l.length == 2);
+
+        await collection.document('a').delete();
+        final second = StreamIterator(collection.stream);
+        final documents = await _next(second, (l) => l.isNotEmpty);
+        expect(documents.map((d) => d.id), ['b']);
+
+        await first.cancel();
+        await second.cancel();
+      },
+    );
+
+    test('deleting every document emits an empty list', () async {
+      final collection = firestore.collection('stream_delete_all');
+      await collection.document('a').set({'value': 1});
+      final events = StreamIterator(collection.stream);
+      await _next(events, (l) => l.length == 1);
+
+      await collection.document('a').delete();
+      expect(await _next(events, (l) => l.isEmpty), isEmpty);
+      await events.cancel();
+    });
+
     test('emits existing documents to a late subscriber', () async {
       final collection = firestore.collection('stream_existing');
       await collection.document('a').set({'value': 1});

@@ -6,6 +6,7 @@
 - Fix Firestore Listen requests failing with `Database name ... has extra characters` (#121)
 - Tests run against the Firebase emulators (`tool/test.sh`); drop dev dependency firebase_admin
 - Fix collection streams keeping deleted documents (#118)
+- Fix collection streams opened while another stream on the same collection is active never emitting the current documents, including documents deleted before (#86)
 ## 0.9.8
 - Add retry functionality to Firestore streams (fum36205)
 - Regenerate RPC stubs (fum36205)
