@@ -8,6 +8,7 @@ import 'package:protobuf/well_known_types/google/protobuf/wrappers.pb.dart';
 import 'package:firedart/generated/google/type/latlng.pb.dart';
 import 'package:grpc/grpc.dart';
 
+import 'field_path.dart';
 import 'field_value.dart';
 import 'firestore_gateway.dart';
 import 'type_util.dart';
@@ -60,7 +61,7 @@ abstract class Reference {
   static _EncodedWrite _encodeWrite(Map<String, dynamic> map,
       {bool deep = false}) {
     final encoded = _EncodedWrite();
-    _encodeInto(encoded, map, '', '', encoded.document.fields, deep);
+    _encodeInto(encoded, map, '', encoded.document.fields, deep);
     return encoded;
   }
 
@@ -71,38 +72,27 @@ abstract class Reference {
     _EncodedWrite encoded,
     Map map,
     String prefix,
-    String maskPrefix,
     Map<String, fs.Value> fields,
     bool deep,
   ) {
     map.forEach((key, value) {
-      final path = prefix.isEmpty ? key : '$prefix.$key';
-      final quoted = _quoteFieldPathSegment(key);
-      final maskPath = maskPrefix.isEmpty ? quoted : '$maskPrefix.$quoted';
+      final quoted = quoteFieldName(key);
+      final path = prefix.isEmpty ? quoted : '$prefix.$quoted';
       if (value is FieldValue) {
         encoded.transforms.add(value.toTransform(path));
       } else if (value is Map &&
           (_hasFieldValue(value) || (deep && value.isNotEmpty))) {
         final nested = fs.MapValue();
-        _encodeInto(encoded, value, path, maskPath, nested.fields, deep);
+        _encodeInto(encoded, value, path, nested.fields, deep);
         if (nested.fields.isNotEmpty) {
           fields[key] = fs.Value()..mapValue = nested;
         }
       } else {
         fields[key] = TypeUtil.encode(value);
-        encoded.maskPaths.add(maskPath);
+        encoded.maskPaths.add(path);
       }
     });
   }
-
-  static final _simpleFieldName = RegExp(r'^[a-zA-Z_][a-zA-Z_0-9]*$');
-
-  /// Backtick-quotes a map key that is not a simple field name, so it is read
-  /// as one literal path segment in an update mask.
-  static String _quoteFieldPathSegment(String key) =>
-      _simpleFieldName.hasMatch(key)
-          ? key
-          : '`${key.replaceAll(r'\', r'\\').replaceAll('`', r'\`')}`';
 
   static String _trimSlashes(String path) {
     path = path.startsWith('/') ? path.substring(1) : path;
@@ -592,7 +582,8 @@ class QueryReference extends Reference {
     bool descending = false,
   }) {
     final order = StructuredQuery_Order();
-    order.field_1 = StructuredQuery_FieldReference()..fieldPath = fieldPath;
+    order.field_1 = StructuredQuery_FieldReference()
+      ..fieldPath = quoteFieldPath(fieldPath);
     order.direction = descending
         ? StructuredQuery_Direction.DESCENDING
         : StructuredQuery_Direction.ASCENDING;
@@ -627,7 +618,8 @@ class QueryReference extends Reference {
     if (value == null || operator == null) {
       var filter = StructuredQuery_UnaryFilter();
       filter.op = StructuredQuery_UnaryFilter_Operator.IS_NULL;
-      filter.field_2 = StructuredQuery_FieldReference()..fieldPath = fieldPath;
+      filter.field_2 = StructuredQuery_FieldReference()
+        ..fieldPath = quoteFieldPath(fieldPath);
 
       queryFilter.unaryFilter = filter;
     } else {
@@ -636,7 +628,7 @@ class QueryReference extends Reference {
       filter.value = TypeUtil.encode(value);
 
       final fieldReference = StructuredQuery_FieldReference()
-        ..fieldPath = fieldPath;
+        ..fieldPath = quoteFieldPath(fieldPath);
       filter.field_1 = fieldReference;
 
       queryFilter.fieldFilter = filter;
