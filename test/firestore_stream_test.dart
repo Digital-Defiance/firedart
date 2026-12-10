@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:firedart/firedart.dart';
 import 'package:test/test.dart';
 
 import 'emulator_config.dart';
+import 'severable_proxy.dart';
 
 const _timeout = Duration(seconds: 10);
 
@@ -164,11 +164,11 @@ void main() {
   });
 
   group('Dropped connection', () {
-    late _SeverableProxy proxy;
+    late SeverableProxy proxy;
     late Firestore proxied;
 
     setUp(() async {
-      proxy = await _SeverableProxy.start(
+      proxy = await SeverableProxy.start(
         firestoreEmulator.host,
         firestoreEmulator.port,
       );
@@ -225,49 +225,3 @@ void main() {
 
 /// A TCP proxy in front of the emulator whose open connections can be cut,
 /// simulating a dropped network connection. New connections keep working.
-class _SeverableProxy {
-  final ServerSocket _server;
-  final String _targetHost;
-  final int _targetPort;
-  final _sockets = <Socket>{};
-
-  _SeverableProxy._(this._server, this._targetHost, this._targetPort) {
-    _server.listen(_forward);
-  }
-
-  static Future<_SeverableProxy> start(String host, int port) async =>
-      _SeverableProxy._(await ServerSocket.bind('127.0.0.1', 0), host, port);
-
-  int get port => _server.port;
-
-  int get openConnections => _sockets.length;
-
-  Future<void> _forward(Socket client) async {
-    final upstream = await Socket.connect(_targetHost, _targetPort);
-    _sockets
-      ..add(client)
-      ..add(upstream);
-    void drop() {
-      client.destroy();
-      upstream.destroy();
-      _sockets
-        ..remove(client)
-        ..remove(upstream);
-    }
-
-    client.listen(upstream.add, onDone: drop, onError: (_) => drop());
-    upstream.listen(client.add, onDone: drop, onError: (_) => drop());
-  }
-
-  void severConnections() {
-    for (final socket in _sockets.toList()) {
-      socket.destroy();
-    }
-    _sockets.clear();
-  }
-
-  Future<void> close() async {
-    severConnections();
-    await _server.close();
-  }
-}

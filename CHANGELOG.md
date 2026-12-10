@@ -8,6 +8,7 @@
 - Fix collection streams keeping deleted documents (#118)
 - Fix collection streams opened while another stream on the same collection is active never emitting the current documents, including documents deleted before (#86)
 - Fix Firestore requests failing with `SignedOutException` when no user is signed in; they are now sent without credentials (#113)
+- Fix the Firestore client switching from the emulator to production after a failed call (#102)
 ## 0.9.8
 - Add retry functionality to Firestore streams (fum36205)
 - Regenerate RPC stubs (fum36205)
