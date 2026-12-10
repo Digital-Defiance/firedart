@@ -1,4 +1,6 @@
 ## 0.10.0
+- Add `FieldValue.increment` for `set`/`update`, `WriteBatch` and `Transaction` (#63)
+- Add `FieldValue.serverTimestamp` (not requested upstream; it uses the same field-transform mechanism)
 - Add `FieldValue.arrayUnion` and `FieldValue.arrayRemove` for `set`/`update`, `WriteBatch` and `Transaction` (#85, #29)
 - Add `Firestore.runTransaction` with automatic retry on abort (#146)
 - Add `WriteBatch` via `Firestore.batch()` for atomic batched writes (#90, #126)
