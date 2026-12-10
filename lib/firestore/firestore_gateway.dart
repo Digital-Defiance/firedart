@@ -231,48 +231,62 @@ class FirestoreGateway {
     // After a RESET the server resends the whole result set; the snapshot is
     // only emitted once it is complete, so listeners never see a partial list.
     var resetting = false;
-    return listenRequestStream.stream
-        .where(
-          (response) =>
-              response.hasDocumentChange() ||
-              response.hasDocumentRemove() ||
-              response.hasDocumentDelete() ||
-              (response.hasTargetChange() &&
-                  (response.targetChange.targetChangeType ==
-                          TargetChange_TargetChangeType.RESET ||
-                      resetting)),
-        )
-        .map<List<Document>?>((response) {
-          final documentMap = listenRequestStream.documentMap;
-          if (response.hasTargetChange()) {
-            final type = response.targetChange.targetChangeType;
-            if (type == TargetChange_TargetChangeType.RESET) {
-              // The emulator signals a deleted document by resetting the target
-              // and resending the remaining documents.
-              documentMap.clear();
-              resetting = true;
-              return null;
-            }
-            if (type == TargetChange_TargetChangeType.CURRENT) {
-              resetting = false;
-              return documentMap.values.toList();
-            }
-            return null;
-          }
-          if (response.hasDocumentChange()) {
-            documentMap[response.documentChange.document.name] = Document(
-              this,
-              response.documentChange.document,
-            );
-          } else if (response.hasDocumentDelete()) {
-            documentMap.remove(response.documentDelete.document);
-          } else if (response.hasDocumentRemove()) {
-            documentMap.remove(response.documentRemove.document);
-          }
-          return resetting ? null : documentMap.values.toList();
-        })
-        .where((documents) => documents != null)
-        .cast<List<Document>>();
+    final mapped =
+        listenRequestStream.stream
+            .where(
+              (response) =>
+                  response.hasDocumentChange() ||
+                  response.hasDocumentRemove() ||
+                  response.hasDocumentDelete() ||
+                  (response.hasTargetChange() &&
+                      (response.targetChange.targetChangeType ==
+                              TargetChange_TargetChangeType.RESET ||
+                          resetting)),
+            )
+            .map<List<Document>?>((response) {
+              final documentMap = listenRequestStream.documentMap;
+              if (response.hasTargetChange()) {
+                final type = response.targetChange.targetChangeType;
+                if (type == TargetChange_TargetChangeType.RESET) {
+                  // The emulator signals a deleted document by resetting the target
+                  // and resending the remaining documents.
+                  documentMap.clear();
+                  resetting = true;
+                  return null;
+                }
+                if (type == TargetChange_TargetChangeType.CURRENT) {
+                  resetting = false;
+                  return documentMap.values.toList();
+                }
+                return null;
+              }
+              if (response.hasDocumentChange()) {
+                documentMap[response.documentChange.document.name] = Document(
+                  this,
+                  response.documentChange.document,
+                );
+              } else if (response.hasDocumentDelete()) {
+                documentMap.remove(response.documentDelete.document);
+              } else if (response.hasDocumentRemove()) {
+                documentMap.remove(response.documentRemove.document);
+              }
+              return resetting ? null : documentMap.values.toList();
+            })
+            .where((documents) => documents != null)
+            .cast<List<Document>>();
+    // A stream attached to an already running listener gets no initial
+    // snapshot from the server, so replay the current one.
+    return Stream<List<Document>>.multi((controller) {
+      if (listenRequestStream.snapshotReady) {
+        controller.add(listenRequestStream.documentMap.values.toList());
+      }
+      final subscription = mapped.listen(
+        controller.add,
+        onError: controller.addError,
+        onDone: controller.close,
+      );
+      controller.onCancel = subscription.cancel;
+    }, isBroadcast: true);
   }
 
   Stream<Document?> _mapDocumentStream(
@@ -313,6 +327,10 @@ class _ListenStreamWrapper {
 
   Map<String, Document> get documentMap => _documentMap;
 
+  /// Whether [documentMap] holds a complete snapshot of the target, so it can
+  /// be replayed to a subscriber that attaches later.
+  bool snapshotReady = false;
+
   _ListenStreamWrapper.create(
     this._listenRequest,
     this.responseStreamFactory, {
@@ -346,6 +364,15 @@ class _ListenStreamWrapper {
         // When we receive a new event, we reset the errors, because
         // max connection retries are only incremented for consecutive errors.
         _errors.clear();
+        if (value.hasTargetChange()) {
+          final type = value.targetChange.targetChangeType;
+          if (type == TargetChange_TargetChangeType.RESET) {
+            snapshotReady = false;
+          }
+          if (type == TargetChange_TargetChangeType.CURRENT) {
+            snapshotReady = true;
+          }
+        }
         _listenResponseStreamController.add(value);
       },
       onDone: _listenResponseStreamController.close,
