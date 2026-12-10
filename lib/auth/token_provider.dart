@@ -14,6 +14,8 @@ class TokenProvider {
   final TokenStore _tokenStore;
 
   final StreamController<bool> _signInStateStreamController;
+  final StreamController<bool> _authStateController =
+      StreamController<bool>.broadcast();
 
   final String _refreshUrl;
 
@@ -30,7 +32,16 @@ class TokenProvider {
 
   bool get isSignedIn => _tokenStore.hasToken;
 
+  /// Emits every sign-in state change. Single-subscription.
   Stream<bool> get signInState => _signInStateStreamController.stream;
+
+  /// Emits the current sign-in state to each new listener, then every change.
+  Stream<bool> get authStateChanges => Stream<bool>.multi((listener) {
+    // Both steps run synchronously, so no change can fall between them.
+    listener.add(isSignedIn);
+    final subscription = _authStateController.stream.listen(listener.addSync);
+    listener.onCancel = subscription.cancel;
+  }, isBroadcast: true);
 
   Future<String> get idToken async {
     if (!isSignedIn) throw SignedOutException();
@@ -97,5 +108,8 @@ class TokenProvider {
     }
   }
 
-  void _notifyState() => _signInStateStreamController.add(isSignedIn);
+  void _notifyState() {
+    _signInStateStreamController.add(isSignedIn);
+    _authStateController.add(isSignedIn);
+  }
 }

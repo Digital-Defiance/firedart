@@ -63,7 +63,19 @@ class FirebaseAuth {
 
   bool get isSignedIn => tokenProvider.isSignedIn;
 
+  /// Emits `true` on every sign-in and `false` on every sign-out (including a
+  /// sign-out caused by a rejected refresh token). It does not emit the current
+  /// state when listened to; use [authStateChanges] for that.
+  ///
+  /// This is a single-subscription stream: events fired while nobody listens
+  /// are buffered for the first listener.
   Stream<bool> get signInState => tokenProvider.signInState;
+
+
+  /// Like [signInState], but emits the current sign-in state to each new
+  /// listener first (like the official SDKs' auth state listenables), and is a
+  /// broadcast stream, so it can have several listeners (#132).
+  Stream<bool> get authStateChanges => tokenProvider.authStateChanges;
 
   String get userId {
     if (!isSignedIn) throw Exception('User signed out');

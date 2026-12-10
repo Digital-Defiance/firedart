@@ -156,26 +156,81 @@ Future main() async {
   });
 
   // #75
-  test('emailVerified is false for new accounts and true once verified',
+  test(
+    'emailVerified is false for new accounts and true once verified',
+    () async {
+      final signedUp = await auth.signUp('verify@example.com', 'new-password');
+      expect(signedUp.emailVerified, isFalse);
+      expect((await auth.getUser()).emailVerified, isFalse);
+
+      await auth.requestEmailVerification();
+      await verifyEmailOnEmulator('verify@example.com');
+
+      expect((await auth.getUser()).emailVerified, isTrue);
+      auth.signOut();
+      expect(
+        (await auth.signIn('verify@example.com', 'new-password')).emailVerified,
+        isTrue,
+      );
+    },
+  );
+
+  // #132
+  test('authStateChanges emits the current state first when listened to',
       () async {
-    final signedUp = await auth.signUp('verify@example.com', 'new-password');
-    expect(signedUp.emailVerified, isFalse);
-    expect((await auth.getUser()).emailVerified, isFalse);
+    final signedOut = await auth.authStateChanges.first.timeout(
+      Duration(seconds: 5),
+    );
+    expect(signedOut, isFalse);
 
-    await auth.requestEmailVerification();
-    await verifyEmailOnEmulator('verify@example.com');
+    await auth.signIn(email, password);
+    final signedIn = await auth.authStateChanges.first.timeout(
+      Duration(seconds: 5),
+    );
+    expect(signedIn, isTrue);
+  });
 
-    expect((await auth.getUser()).emailVerified, isTrue);
+  test('authStateChanges reports a sign-in made right after listening',
+      () async {
+    final events = auth.authStateChanges
+        .take(2)
+        .toList()
+        .timeout(Duration(seconds: 5));
+    await auth.signIn(email, password);
+    expect(await events, [false, true]);
+  });
+
+  test('authStateChanges supports several simultaneous listeners', () async {
+    final first = auth.authStateChanges
+        .take(3)
+        .toList()
+        .timeout(Duration(seconds: 5));
+    final second = auth.authStateChanges
+        .take(3)
+        .toList()
+        .timeout(Duration(seconds: 5));
+    await auth.signIn(email, password);
     auth.signOut();
-    expect((await auth.signIn('verify@example.com', 'new-password'))
-        .emailVerified, isTrue);
+    expect(await first, [false, true, false]);
+    expect(await second, [false, true, false]);
+  });
+
+  test('signInState does not emit the current state on listen', () async {
+    final events = auth.signInState
+        .take(2)
+        .toList()
+        .timeout(Duration(seconds: 5));
+    await auth.signIn(email, password);
+    auth.signOut();
+    expect(await events, [true, false]);
   });
 
   // #73: events must be real bools, never null.
   test('signInState emits false (not null) when signing out', () async {
-    final events = auth.signInState.take(2).toList().timeout(
-      Duration(seconds: 5),
-    );
+    final events = auth.signInState
+        .take(2)
+        .toList()
+        .timeout(Duration(seconds: 5));
     await auth.signIn(email, password);
     auth.signOut();
     final received = await events;
@@ -183,9 +238,10 @@ Future main() async {
   });
 
   test('signInState emits false when a bad refresh token signs out', () async {
-    final events = auth.signInState.take(2).toList().timeout(
-      Duration(seconds: 5),
-    );
+    final events = auth.signInState
+        .take(2)
+        .toList()
+        .timeout(Duration(seconds: 5));
     await auth.signIn(email, password);
     tokenStore.setToken('user_id', 'bad_token', 'bad_token', 0);
     await expectLater(auth.getUser(), throwsA(isA<AuthException>()));
