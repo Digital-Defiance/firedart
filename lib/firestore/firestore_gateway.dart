@@ -5,6 +5,7 @@ import 'package:firedart/generated/google/firestore/v1/common.pb.dart';
 import 'package:firedart/generated/google/firestore/v1/document.pb.dart' as fs;
 import 'package:firedart/generated/google/firestore/v1/firestore.pbgrpc.dart';
 import 'package:firedart/generated/google/firestore/v1/query.pb.dart';
+import 'package:firedart/generated/google/firestore/v1/write.pb.dart';
 import 'package:grpc/grpc.dart';
 
 import '../firedart.dart';
@@ -165,6 +166,14 @@ class FirestoreGateway {
         .getDocument(GetDocumentRequest()..name = path)
         .catchError(_handleError);
     return Document(this, rawDocument);
+  }
+
+  Future<CommitResponse> commit(List<Write> writes) async {
+    final request =
+        CommitRequest()
+          ..database = _databaseName
+          ..writes.addAll(writes);
+    return await _client.commit(request).catchError(_handleError);
   }
 
   Future<void> updateDocument(

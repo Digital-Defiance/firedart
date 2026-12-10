@@ -80,6 +80,9 @@ class Firestore {
 
   DocumentReference document(String path) => DocumentReference(_gateway, path);
 
+  /// Creates a [WriteBatch] that applies several writes atomically.
+  WriteBatch batch() => WriteBatch(_gateway);
+
   void close() {
     _gateway.close();
   }

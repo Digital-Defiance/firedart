@@ -47,6 +47,14 @@ await firebaseAuth.signIn(email, password);
 var user = await firebaseAuth.getUser();
 ```
 
+Several writes can be applied atomically with a `WriteBatch`; either all of them succeed or none does:
+``` dart
+var batch = firestore.batch();
+batch.set(firestore.document("users/alice"), {"name": "Alice"});
+batch.update(firestore.document("users/bob"), {"score": 10});
+batch.delete(firestore.document("users/carol"));
+await batch.commit();
+```
 Further usage examples can be found in the [integration tests](test/firebase_auth_test.dart).
 
 ### Auth emulator
