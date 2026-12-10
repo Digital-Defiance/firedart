@@ -1,4 +1,5 @@
-## 0.10.0
+## 1.0.0
+- This is the Digital-Defiance fork of cachapa/firedart. It is used as a git dependency and is not published to pub.dev. Changes since upstream 0.9.8 follow.
 - Add dartdoc comments to the public API (#120)
 - **Breaking:** the generated Firestore types and the internal `FirestoreGateway` no longer appear in the public API of `Document`, `Reference`, `CollectionReference`, `DocumentReference`, `QueryReference`, `WriteBatch` and `Transaction`. Their constructors (which took a `FirestoreGateway` or a generated `Document`) are annotated `@internal`; use `Firestore.document`, `collection`, `collectionGroup`, `batch` and `runTransaction` instead. The `CollectionReference.gateway` field is removed. `RequestAuthenticator` is exported from `package:firedart/firedart.dart` (#141)
 - Add `FirebaseAuth.authStateChanges`, a broadcast stream that emits the current sign-in state to each new listener before reporting changes, like the official SDKs' auth state listenables. `signInState` is unchanged (#132)

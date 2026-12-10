@@ -1,7 +1,11 @@
 name: firedart
 description: A dart-native implementation of the Firebase Auth and Firestore SDKs.
-version: 0.10.0
-homepage: https://github.com/cachapa/firedart
+version: 1.0.0
+repository: https://github.com/Digital-Defiance/firedart
+issue_tracker: https://github.com/Digital-Defiance/firedart/issues
+# Not published to pub.dev: the name `firedart` belongs to the upstream project.
+# Use this package as a git dependency (see the README).
+publish_to: none
 
 environment:
   sdk: '^3.7.0'

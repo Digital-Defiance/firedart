@@ -1,8 +1,9 @@
 # Firedart 🔥🎯
 
-[![pub package](https://img.shields.io/pub/v/firedart.svg)](https://pub.dartlang.org/packages/firedart)
 
 A dart-native implementation of the Firebase Auth and Firestore SDKs.
+
+> **This is a maintained fork of [cachapa/firedart](https://github.com/cachapa/firedart)**, all credit for the original library goes to its author and contributors. It is licensed under the same Apache 2.0 license. The fork updates the library to grpc 5 and protobuf 6 with regenerated Firestore stubs, runs its tests against the Firebase emulators, and adds query streams, transactions, batched writes, `FieldValue`, set with merge, `!=` queries, collection groups, named databases and several stream and auth fixes (see the [changelog](CHANGELOG.md)). Some of these changes are also proposed upstream.
 
 This library attempts to minimize dependencies with the intention of making it able to run in any environment capable of executing dart code. Currently it has been successfully tested using the dart runtime (`x86-64` and `arm32`) as well as on Flutter Android, iOS and Desktop.
 
@@ -10,12 +11,17 @@ Firedart currently implements a subset of `Firebase Auth` and `Firestore`.
 
 ## Dependencies
 
-Add Firedart to your `pubspec.yaml` file:
+This fork is not published to pub.dev. Add it to your `pubspec.yaml` as a git dependency, pinned to a release tag:
 
 ``` yaml
 dependencies:
-  firedart: [latest version]
+  firedart:
+    git:
+      url: https://github.com/Digital-Defiance/firedart.git
+      ref: v1.0.0
 ```
+
+If another package in your dependency tree depends on the pub.dev `firedart`, add a `dependency_overrides` entry with the same git block.
 
 ## Firebase Auth
 
@@ -159,10 +165,8 @@ Further usage examples can be found in the [integration tests](test/firestore_te
 
 ### Limitations
 
-* Collection queries (limit, sort, etc.) are currently not supported.
 * The data is not cached locally.
 * Failed writes (e.g. due to network errors) are not retried.
-* Closed streams are not automatically recovered.
 
 ### Regenerating the RPC stubs
 
