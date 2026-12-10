@@ -411,8 +411,13 @@ class Document {
 
   String get id => path.substring(path.lastIndexOf('/') + 1);
 
-  String get path =>
-      _rawDocument.name.substring(_rawDocument.name.indexOf('/documents') + 10);
+  String get path {
+    final name = _rawDocument.name;
+    // The database id may itself contain "/documents" or start with it.
+    return name.startsWith(_gateway.database)
+        ? name.substring(_gateway.database.length)
+        : name.substring(name.indexOf('/documents') + 10);
+  }
 
   DateTime get createTime => _rawDocument.createTime.toDateTime();
 

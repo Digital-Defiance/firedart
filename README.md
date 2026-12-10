@@ -92,6 +92,11 @@ await firestore.document("stats/counter").update({
   "updatedAt": FieldValue.serverTimestamp(),
 });
 ```
+To use a named database instead of `(default)`, pass its id. An instance talks to one database; create one `Firestore` per database. The database must already exist (Firebase console or `gcloud firestore databases create`).
+``` dart
+Firestore.initialize(projectId, databaseId: "my-db");
+var other = Firestore(projectId, databaseId: "other-db");
+```
 Further usage examples can be found in the [integration tests](test/firebase_auth_test.dart).
 
 ### Auth emulator
